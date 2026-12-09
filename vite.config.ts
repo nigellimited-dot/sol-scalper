@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
-// The cloud preview hostname is set per process, so it is not stored in the repo.
+// The cloud preview hostname is passed per process, so it is not stored in the repo.
 const previewHost = process.env.VITE_PREVIEW_HOST;
 
 export default defineConfig({

@@ -35,7 +35,7 @@ One engine runs three rules. The live paper session and the backtest use the sam
 - Take profit closes the whole position at `takeProfitBps` above the average cost.
 - Stop loss closes the whole position at `stopLossBps` below the average cost.
 - After a stop loss the bot stops new buys for `cooldownCandles` candle closes, so it does not buy straight back into the same drop. The header shows the pause and the candles left. Set it to 0 to turn the pause off.
-- Daily loss limit. The bot measures the day profit and loss from equity at UTC midnight. When the day loss reaches `dailyLossLimitUsd`, all new buys stop until the next UTC day. Sells still work, so the bot can close the open position. The header shows the day profit and loss, and a red line when the limit is hit. Set it to 0 to turn it off.
+- Daily loss limit. The bot measures the day profit and loss from equity at UTC midnight. When the day loss reaches `dailyLossLimitUsd`, all new buys stop until the next UTC day. Sells still work, so the bot can close the open position. The header shows the day profit and loss and a red line when the limit is hit. Set it to 0 to turn it off.
 - `maxPositionUsd` caps the open position. New buys stop when the cap is reached.
 - Every fill pays `feeBps` plus `slippageBps`, one time per side.
 
