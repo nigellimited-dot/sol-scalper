@@ -1,0 +1,85 @@
+# SOL Scalper
+
+A design and working paper-trading simulator for a Solana scalping bot. The bot trades a 30 to 60 second candle and a grid. It needs no wallet and no key.
+
+## Run it
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm run build
+```
+
+## What the bot does
+
+One engine runs three rules. The live paper session and the backtest use the same code, so the result of the backtest shows the real rules.
+
+### 1. Candle momentum (30 to 60 second candles)
+
+- Build a candle from the price feed. Select 30 or 60 seconds.
+- When a candle closes **down** by `moveBps`, buy one lot.
+- When a candle closes **up** by `moveBps`, sell the position.
+- `confirmCandles` makes the bot wait for 1 to 3 candles in the same direction.
+- The bot shows the last candle move in basis points (bps). 100 bps = 1%.
+
+### 2. Grid
+
+- The bot sets an anchor price and puts levels above and below it. Each gap is `gridStepBps` and each side has `gridLevels` levels.
+- Price falls through a level: buy one lot.
+- Price rises through a level: sell one lot.
+- If price leaves the outer level, the bot re-anchors the grid at the new price.
+- The grid earns money in a flat market. The candle rule trades the fast moves.
+
+### 3. Risk
+
+- Take profit closes the whole position at `takeProfitBps` above the average cost.
+- Stop loss closes the whole position at `stopLossBps` below the average cost.
+- After a stop loss the bot stops new buys for `cooldownCandles` candle closes, so it does not buy straight back into the same drop. The header shows the pause and the candles left. Set it to 0 to turn the pause off.
+- Daily loss limit. The bot measures the day profit and loss from equity at UTC midnight. When the day loss reaches `dailyLossLimitUsd`, all new buys stop until the next UTC day. Sells still work, so the bot can close the open position. The header shows the day profit and loss, and a red line when the limit is hit. Set it to 0 to turn it off.
+- `maxPositionUsd` caps the open position. New buys stop when the cap is reached.
+- Every fill pays `feeBps` plus `slippageBps`, one time per side.
+
+## Default settings
+
+| Setting | Value | Meaning |
+| --- | --- | --- |
+| Candle | 30 s | Signal window |
+| Move trigger | 25 bps | Candle move that fires a trade |
+| Confirm | 1 bar | No extra wait |
+| Grid levels | 6 each side | Buy below, sell above |
+| Grid gap | 50 bps | Space between levels |
+| Order size | 40 USD | One lot |
+| Max position | 300 USD | Risk cap |
+| Take profit | 70 bps | Close the position |
+| Stop loss | 120 bps | Cut the loss |
+| Pause after stop loss | 2 candles | No new buys after a stop |
+| Daily loss limit | 50 USD | No new buys for the rest of the UTC day after this loss |
+| Fee | 8 bps | DEX fee plus priority fee, per side |
+| Slippage | 10 bps | Per side |
+
+Start balance is 1000 USD. The bot holds USDC and SOL.
+
+## Files
+
+- `src/lib/engine.ts` — paper broker and all three rule sets.
+- `src/lib/feed.ts` — simulated market and the public Binance SOL/USD price.
+- `src/lib/backtest.ts` — replay of simulated 1 second ticks through a fresh engine.
+- `src/App.tsx` — the dashboard: chart, settings, grid ladder, fills, backtest.
+- `src/components/*` — chart, settings, stats, ladder, log, backtest panel.
+
+## Going live (not included)
+
+This app has no signing code and no key. To send real orders, add a small server process. Do not put a private key in a browser app.
+
+1. Keep the key in a project secret on the server. Never in the repo or the browser.
+2. Read the price from a Solana RPC websocket (`accountSubscribe` on a SOL/USDC pool) and build candles on the server.
+3. Run the same engine on the server. When it emits a fill, call the Jupiter quote and swap API for the route SOL to USDC or USDC to SOL. Set a slippage limit in the request.
+4. Send one transaction at a time. Confirm it before the next signal. A 30 second candle can overlap a slow confirmation, so drop signals that are older than one candle.
+5. Keep the daily loss limit on and add a kill switch. Start with the smallest lot the pool allows.
+
+## Limits of this model
+
+- The simulated feed is not the real market. Run the backtest with the live feed before you trust a setting.
+- A fast drop fills many grid buys at once. This is the main loss mode. Keep the order size small.
+- The daily loss limit uses equity at UTC midnight. In the backtest the window is only 2 hours, so the limit rarely fires. The 24 hour run shows it does.
+- Fees matter. At 8 bps fee plus 10 bps slippage per side, a round trip costs 36 bps. The grid gap and the move trigger must be larger than this cost.
