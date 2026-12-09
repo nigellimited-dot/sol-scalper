@@ -1,0 +1,12 @@
+import { useEffect, useReducer, useRef, useState } from 'react';
+import { DEFAULT_CONFIG } from './lib/engine';
+import { TradingEngine } from './lib/engine';
+import { fetchSolPrice, makeSimFeed } from './lib/feed';
+import { runBacktest, type BacktestResult } from './lib/backtest';
+import type { Config } from './lib/types';
+import { Chart } from './components/Chart';
+import { ConfigPanel } from './components/ConfigPanel';
+import { StatsBar } from './components/StatsBar';
+import { GridLadder } from './components/GridLadder';
+import { TradeLog } from './components/TradeLog';
+import { BacktestPanel } from './components/BacktestPanel';
