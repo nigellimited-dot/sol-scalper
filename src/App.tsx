@@ -151,6 +151,9 @@ export default function App() {
             </span>
           </span>
         )}
+        {stats.feedStale && (
+          <span className="chip cool">feed gap · no order on this tick</span>
+        )}
         {stats.cooldownLeft > 0 && (
           <span className="chip cool">
             pause after stop loss: {stats.cooldownLeft}{' '}
