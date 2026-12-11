@@ -1,4 +1,5 @@
-import type { Candle, Config, GridLine, Stats, Trade } from './types';
+import { PaperVenue } from './venue';
+import type { Candle, Config, GridLine, OrderIntent, Side, Stats, Trade } from './types';
 
 export const DEFAULT_CONFIG: Config = {
   candleSec: 30,
@@ -14,13 +15,13 @@ export const DEFAULT_CONFIG: Config = {
   dailyLossLimitUsd: 50,
   feeBps: 8,
   slippageBps: 10,
+  staleFeedMs: 60_000,
 };
 
 const BPS = 10_000;
 const EPS = 1e-9;
 const MAX_CANDLES = 600;
 const DAY_MS = 86_400_000;
-const MAX_TRADES = 400;
 
 interface OpenCandle {
   bucket: number;
@@ -32,8 +33,9 @@ interface OpenCandle {
 }
 
 /**
- * Paper broker plus strategy. The same class runs the live paper session and the
- * backtest, so both use identical rules.
+ * Strategy. It takes ticks, builds candles and sends orders. It never changes
+ * the wallet: the venue does that. The same class runs the live paper session
+ * and the backtest, so both use identical rules.
  *
  * Rules:
  *  1. Grid. Buy one lot when the price falls through a grid level, sell one lot
@@ -42,26 +44,26 @@ interface OpenCandle {
  *     by moveBps, sell the position. This follows a fast move. Candle length is
  *     30 or 60 seconds.
  *  3. Risk. Take profit and stop loss close the whole position.
+ *
+ * Both trading rules pay the costs. A grid line trades only when its step
+ * beats the fee plus slippage of a buy and a sell. A candle must move by
+ * `moveBps` after that round trip. So paper profit is not better than live.
+ *
+ * `onTick` returns the orders it sent this tick. A paper venue fills them.
  */
 export class TradingEngine {
   cfg: Config;
-  readonly startUsd: number;
-  cashUsd: number;
-  sol = 0;
-  avgCostUsd = 0;
+  readonly venue: PaperVenue;
   lastPrice = 0;
   prevPrice = 0;
   candles: Candle[] = [];
-  trades: Trade[] = [];
-  realizedUsd = 0;
-  feesUsd = 0;
-  wins = 0;
-  losses = 0;
   maxDdPct = 0;
   peakEquity: number;
   lastCandleMoveBps = 0;
-  gridTrades = 0;
-  scalpTrades = 0;
+  /** Time of the last accepted tick. Older or equal ticks are dropped. */
+  lastTs = 0;
+  /** True when the last tick came after a gap longer than `staleFeedMs`. */
+  feedStale = false;
   anchor = 0;
   grid: GridLine[] = [];
   /** Candle closes left in the pause that follows a stop loss. */
@@ -75,24 +77,78 @@ export class TradingEngine {
   dayBlocked = false;
 
   private cur: OpenCandle | null = null;
-  private nextId = 1;
   private agree = 0;
-  private agreeSide: 'buy' | 'sell' | null = null;
+  private agreeSide: Side | null = null;
 
   constructor(cfg: Config, startUsd = 1000) {
     this.cfg = { ...cfg };
-    this.startUsd = startUsd;
-    this.cashUsd = startUsd;
+    this.venue = new PaperVenue(cfg, startUsd);
     this.peakEquity = startUsd;
     this.dayStartEquity = startUsd;
   }
 
+  // --- wallet, read through to the venue -----------------------------------
+
+  get startUsd(): number {
+    return this.venue.startUsd;
+  }
+
+  get cashUsd(): number {
+    return this.venue.cashUsd;
+  }
+
+  get sol(): number {
+    return this.venue.sol;
+  }
+
+  get avgCostUsd(): number {
+    return this.venue.avgCostUsd;
+  }
+
+  get trades(): Trade[] {
+    return this.venue.trades;
+  }
+
+  get feesUsd(): number {
+    return this.venue.feesUsd;
+  }
+
+  get realizedUsd(): number {
+    return this.venue.realizedUsd;
+  }
+
+  get wins(): number {
+    return this.venue.wins;
+  }
+
+  get losses(): number {
+    return this.venue.losses;
+  }
+
+  get gridTrades(): number {
+    return this.venue.gridTrades;
+  }
+
+  get scalpTrades(): number {
+    return this.venue.scalpTrades;
+  }
+
   get positionUsd(): number {
-    return this.sol * (this.lastPrice || this.avgCostUsd);
+    return this.venue.positionUsd;
   }
 
   get equityUsd(): number {
-    return this.cashUsd + this.positionUsd;
+    return this.venue.equityUsd;
+  }
+
+  /** Cost of one buy and one sell, in bps: fee and slippage on both sides. */
+  get roundTripBps(): number {
+    return 2 * (this.cfg.feeBps + this.cfg.slippageBps);
+  }
+
+  /** A grid step must earn more than the round trip, or each turn loses money. */
+  get gridPays(): boolean {
+    return this.cfg.gridStepBps > this.roundTripBps;
   }
 
   get liveCandle(): Candle | null {
@@ -101,35 +157,62 @@ export class TradingEngine {
     return { ts: c.ts, open: c.open, high: c.high, low: c.low, close: c.close };
   }
 
+  // --- lifecycle -----------------------------------------------------------
+
   start(ts: number, price: number): void {
     this.lastPrice = price;
     this.prevPrice = price;
+    this.lastTs = ts;
+    this.feedStale = false;
     this.anchor = price;
+    this.venue.markPrice(price);
     this.dayStartKey = Math.floor(ts / DAY_MS);
     this.dayStartEquity = this.equityUsd;
     this.buildGrid();
     this.touchEquity(ts);
   }
 
-  onTick(ts: number, price: number): void {
-    if (!Number.isFinite(price) || price <= 0) return;
+  /** Take one price tick. Returns the orders that the venue should fill. */
+  onTick(ts: number, price: number): OrderIntent[] {
+    const orders: OrderIntent[] = [];
+    if (!Number.isFinite(price) || price <= 0) return orders;
     if (this.lastPrice === 0) {
       this.start(ts, price);
-      return;
+      return orders;
     }
+    // A repeated or older timestamp is not fresh data.
+    if (ts <= this.lastTs) return orders;
+    const gapMs = ts - this.lastTs;
     this.prevPrice = this.lastPrice;
     this.lastPrice = price;
+    this.lastTs = ts;
+    this.venue.markPrice(price);
+    // The day limit still moves with the clock, even across a feed gap.
     this.rollDay(ts);
-    this.pushTick(ts, price);
-    this.checkRisk(ts, price);
-    this.checkGrid(ts, price);
+
+    // A hole in the feed: the move inside the hole is unknown. Take the new
+    // price as the mark, but send no order on this tick.
+    if (this.cfg.staleFeedMs > 0 && gapMs > this.cfg.staleFeedMs) {
+      this.feedStale = true;
+      this.cur = null;
+      this.agree = 0;
+      this.agreeSide = null;
+      this.touchEquity(ts);
+      return orders;
+    }
+    this.feedStale = false;
+    this.pushTick(ts, price, orders);
+    this.checkRisk(ts, price, orders);
+    this.checkGrid(ts, price, orders);
     this.touchEquity(ts);
+    return orders;
   }
 
   setConfig(cfg: Config): void {
     const gridChanged =
       cfg.gridLevels !== this.cfg.gridLevels || cfg.gridStepBps !== this.cfg.gridStepBps;
     this.cfg = { ...cfg };
+    this.venue.setConfig(cfg);
     if (gridChanged) this.buildGrid();
     if (this.cfg.dailyLossLimitUsd <= 0) this.dayBlocked = false;
   }
@@ -159,6 +242,7 @@ export class TradingEngine {
       dayPnlUsd: this.dayPnlUsd,
       dayLossLimitUsd: this.cfg.dailyLossLimitUsd,
       dayBlocked: this.dayBlocked,
+      feedStale: this.feedStale,
     };
   }
 
@@ -180,7 +264,7 @@ export class TradingEngine {
 
   // --- candles and signals -------------------------------------------------
 
-  private pushTick(ts: number, price: number): void {
+  private pushTick(ts: number, price: number, orders: OrderIntent[]): void {
     const { candleSec } = this.cfg;
     const bucket = Math.floor(ts / (candleSec * 1000));
     if (!this.cur) {
@@ -193,11 +277,11 @@ export class TradingEngine {
       this.cur.close = price;
       return;
     }
-    this.closeCandle(ts);
+    this.closeCandle(ts, orders);
     this.cur = { bucket, ts, open: price, high: price, low: price, close: price };
   }
 
-  private closeCandle(ts: number): void {
+  private closeCandle(ts: number, orders: OrderIntent[]): void {
     const c = this.cur;
     if (!c) return;
     const closed: Candle = { ts: c.ts, open: c.open, high: c.high, low: c.low, close: c.close };
@@ -211,7 +295,9 @@ export class TradingEngine {
     const { moveBps, confirmCandles } = this.cfg;
     const move = ((closed.close - closed.open) / closed.open) * BPS;
     this.lastCandleMoveBps = move;
-    const side: 'buy' | 'sell' | null = move <= -moveBps ? 'buy' : move >= moveBps ? 'sell' : null;
+    // The move must clear moveBps after the fee round trip.
+    const need = moveBps + this.roundTripBps;
+    const side: Side | null = move <= -need ? 'buy' : move >= need ? 'sell' : null;
 
     if (!side) {
       this.agree = 0;
@@ -225,8 +311,19 @@ export class TradingEngine {
     }
     if (this.agree < Math.max(1, confirmCandles)) return;
 
-    if (side === 'buy') this.buy(ts, this.lastPrice, `candle ${move.toFixed(1)} bps`, 'scalp');
-    else this.sell(ts, this.lastPrice, `candle +${move.toFixed(1)} bps`, 'scalp', Infinity);
+    if (side === 'buy') {
+      this.send(orders, ts, 'buy', this.lastPrice, `candle ${move.toFixed(1)} bps`, 'scalp');
+    } else {
+      this.send(
+        orders,
+        ts,
+        'sell',
+        this.lastPrice,
+        `candle +${move.toFixed(1)} bps`,
+        'scalp',
+        Infinity,
+      );
+    }
   }
 
   // --- grid ----------------------------------------------------------------
@@ -244,8 +341,10 @@ export class TradingEngine {
     this.grid = lines.sort((a, b) => a.price - b.price);
   }
 
-  private checkGrid(ts: number, price: number): void {
-    const { gridLevels, gridStepBps } = this.cfg;
+  private checkGrid(ts: number, price: number, orders: OrderIntent[]): void {
+    // A step that cannot pay the round trip only moves money to the venue.
+    if (!this.gridPays) return;
+    const { gridLevels, gridStepBps, orderUsd } = this.cfg;
     const edge = this.anchor * (1 + (gridLevels * gridStepBps) / BPS);
     const lowEdge = this.anchor * (1 - (gridLevels * gridStepBps) / BPS);
     if (price > edge || price < lowEdge) {
@@ -257,90 +356,54 @@ export class TradingEngine {
       const crossedDown = this.prevPrice > line.price && price <= line.price;
       const crossedUp = this.prevPrice < line.price && price >= line.price;
       if (crossedDown && line.side === 'buy') {
-        this.buy(ts, price, `grid ${line.price.toFixed(3)}`, 'grid');
+        this.send(orders, ts, 'buy', price, `grid ${line.price.toFixed(3)}`, 'grid');
       } else if (crossedUp && line.side === 'sell') {
-        this.sell(ts, price, `grid ${line.price.toFixed(3)}`, 'grid', this.cfg.orderUsd);
+        this.send(orders, ts, 'sell', price, `grid ${line.price.toFixed(3)}`, 'grid', orderUsd);
       }
     }
   }
 
   // --- risk ----------------------------------------------------------------
 
-  private checkRisk(ts: number, price: number): void {
+  private checkRisk(ts: number, price: number, orders: OrderIntent[]): void {
     if (this.sol <= EPS || this.avgCostUsd <= 0) return;
     const pnlBps = (price / this.avgCostUsd - 1) * BPS;
     if (pnlBps >= this.cfg.takeProfitBps) {
-      this.sell(ts, price, `take profit +${pnlBps.toFixed(0)} bps`, 'scalp', Infinity);
+      this.send(
+        orders,
+        ts,
+        'sell',
+        price,
+        `take profit +${pnlBps.toFixed(0)} bps`,
+        'scalp',
+        Infinity,
+      );
     } else if (pnlBps <= -this.cfg.stopLossBps) {
-      this.sell(ts, price, `stop loss ${pnlBps.toFixed(0)} bps`, 'scalp', Infinity);
+      this.send(orders, ts, 'sell', price, `stop loss ${pnlBps.toFixed(0)} bps`, 'scalp', Infinity);
       // Do not buy straight back into the same drop.
       this.cooldownLeft = this.cfg.cooldownCandles;
     }
   }
 
-  // --- fills ---------------------------------------------------------------
+  // --- orders --------------------------------------------------------------
 
-  private buy(ts: number, price: number, reason: string, kind: 'grid' | 'scalp'): void {
-    if (this.cooldownLeft > 0 || this.dayBlocked) return;
-    const { orderUsd, maxPositionUsd, feeBps, slippageBps } = this.cfg;
-    const usd = Math.min(orderUsd, this.cashUsd, maxPositionUsd - this.positionUsd);
-    if (usd < 1) return;
-    const fill = price * (1 + slippageBps / BPS);
-    const fee = (usd * feeBps) / BPS;
-    const net = usd - fee;
-    const amount = net / fill;
-    const cost = this.avgCostUsd * this.sol + usd;
-    this.cashUsd -= usd;
-    this.sol += amount;
-    this.avgCostUsd = this.sol > EPS ? cost / this.sol : 0;
-    this.feesUsd += fee;
-    if (kind === 'grid') this.gridTrades += 1;
-    else this.scalpTrades += 1;
-    this.record({ ts, side: 'buy', price: fill, sol: amount, usd, feeUsd: fee, reason });
-  }
-
-  private sell(
+  /**
+   * Check the strategy gates, then hand the order to the venue. A buy stays off
+   * during the stop-loss pause and after the day loss limit.
+   */
+  private send(
+    orders: OrderIntent[],
     ts: number,
+    side: Side,
     price: number,
     reason: string,
     kind: 'grid' | 'scalp',
-    usdWant: number,
+    limitUsd = this.cfg.orderUsd,
   ): void {
-    if (this.sol <= EPS) return;
-    const { feeBps, slippageBps } = this.cfg;
-    const fill = price * (1 - slippageBps / BPS);
-    const amount = Math.min(this.sol, usdWant / fill);
-    const gross = amount * fill;
-    const fee = (gross * feeBps) / BPS;
-    const net = gross - fee;
-    const pnl = (fill - this.avgCostUsd) * amount - fee;
-    this.cashUsd += net;
-    this.sol -= amount;
-    this.feesUsd += fee;
-    this.realizedUsd += pnl;
-    if (pnl > 0) this.wins += 1;
-    else if (pnl < 0) this.losses += 1;
-    if (this.sol <= EPS) {
-      this.sol = 0;
-      this.avgCostUsd = 0;
-    }
-    if (kind === 'grid') this.gridTrades += 1;
-    else this.scalpTrades += 1;
-    this.record({
-      ts,
-      side: 'sell',
-      price: fill,
-      sol: amount,
-      usd: net,
-      feeUsd: fee,
-      reason,
-      pnlUsd: pnl,
-    });
-  }
-
-  private record(trade: Omit<Trade, 'id'>): void {
-    this.trades.unshift({ id: this.nextId++, ...trade });
-    if (this.trades.length > MAX_TRADES) this.trades.pop();
+    if (side === 'buy' && (this.cooldownLeft > 0 || this.dayBlocked)) return;
+    const order: OrderIntent = { ts, side, price, reason, kind, limitUsd };
+    this.venue.submit(order);
+    orders.push(order);
   }
 
   private touchEquity(ts: number): void {
