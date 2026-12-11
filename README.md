@@ -2,6 +2,8 @@
 
 A design and working paper-trading simulator for a Solana scalping bot. The bot trades a 30 to 60 second candle and a grid. It needs no wallet and no key.
 
+**Live app:** https://nigellimited-dot.github.io/sol-scalper/
+
 ## Run it
 
 ```bash
