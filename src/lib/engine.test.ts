@@ -136,3 +136,90 @@ describe('daily loss limit', () => {
     expect(engine.sol).toBeLessThan(0.01);
   });
 });
+
+/** Grid levels far away, so only the candle signal can trade. */
+function momentumConfig(over: Partial<Config> = {}): Config {
+  return makeConfig({ gridLevels: 1, gridStepBps: 5000, ...over });
+}
+
+describe('candle momentum', () => {
+  it('buys on a dip candle', () => {
+    const engine = new TradingEngine(momentumConfig(), 1000);
+    engine.start(T0, 100);
+
+    engine.onTick(T0 + 1000, 100); // opens the first candle
+    engine.onTick(T0 + 2000, 99.5); // dip inside the candle
+    engine.onTick(T0 + 31_000, 99.5); // closes it at -50 bps
+
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.trades[0].side).toBe('buy');
+    expect(engine.trades[0].reason).toContain('candle');
+    expect(engine.scalpTrades).toBe(1);
+  });
+
+  it('sells the position on a rise candle', () => {
+    const engine = new TradingEngine(momentumConfig(), 1000);
+    engine.start(T0, 100);
+
+    engine.onTick(T0 + 1000, 100); // opens candle 1
+    engine.onTick(T0 + 2000, 99.4); // dip inside the candle
+    engine.onTick(T0 + 31_000, 99.4); // closes it: buys
+    expect(engine.sol).toBeGreaterThan(0);
+
+    engine.onTick(T0 + 32_000, 100.5); // rise inside the next candle
+    engine.onTick(T0 + 61_000, 100.6); // closes it: sells
+
+    expect(engine.trades[0].side).toBe('sell');
+    expect(engine.trades[0].reason).toContain('candle');
+    expect(engine.sol).toBeLessThan(0.01);
+  });
+
+  it('waits for the confirm-candles count before it trades', () => {
+    const engine = new TradingEngine(momentumConfig({ confirmCandles: 2 }), 1000);
+    engine.start(T0, 100);
+
+    engine.onTick(T0 + 1000, 100);
+    engine.onTick(T0 + 2000, 99.5);
+    engine.onTick(T0 + 31_000, 99.5); // first dip: no trade yet
+    expect(engine.trades).toHaveLength(0);
+
+    engine.onTick(T0 + 32_000, 99.2);
+    engine.onTick(T0 + 61_000, 99.2); // second dip: the signal agrees
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.trades[0].side).toBe('buy');
+  });
+
+  it('drops the signal when the next candle disagrees', () => {
+    const engine = new TradingEngine(momentumConfig({ confirmCandles: 2 }), 1000);
+    engine.start(T0, 100);
+
+    engine.onTick(T0 + 1000, 100);
+    engine.onTick(T0 + 2000, 99.5);
+    engine.onTick(T0 + 31_000, 99.5); // dip: one vote to buy
+    engine.onTick(T0 + 32_000, 100.2);
+    engine.onTick(T0 + 61_000, 100.2); // rise: one vote to sell
+    expect(engine.trades).toHaveLength(0);
+  });
+});
+
+describe('take profit', () => {
+  it('closes the whole position', () => {
+    const engine = new TradingEngine(momentumConfig({ takeProfitBps: 70 }), 1000);
+    engine.start(T0, 100);
+
+    engine.onTick(T0 + 1000, 100);
+    engine.onTick(T0 + 2000, 99.4);
+    engine.onTick(T0 + 31_000, 99.4); // dip candle: buys
+    const solBefore = engine.sol;
+    expect(solBefore).toBeGreaterThan(0);
+
+    engine.onTick(T0 + 32_000, 100.6); // about +110 bps: take profit
+
+    const last = engine.trades[0];
+    expect(last.side).toBe('sell');
+    expect(last.reason).toContain('take profit');
+    expect(last.sol).toBeCloseTo(solBefore, 9);
+    expect(engine.sol).toBe(0);
+    expect(engine.stats().wins).toBe(1);
+  });
+});
