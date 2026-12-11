@@ -137,9 +137,18 @@ describe('daily loss limit', () => {
   });
 });
 
-/** Grid levels far away, so only the candle signal can trade. */
+/**
+ * Grid levels far away, so only the candle signal can trade. Fees are off here,
+ * so the test shows the signal rule alone; the fee tests turn them back on.
+ */
 function momentumConfig(over: Partial<Config> = {}): Config {
-  return makeConfig({ gridLevels: 1, gridStepBps: 5000, ...over });
+  return makeConfig({
+    gridLevels: 1,
+    gridStepBps: 5000,
+    feeBps: 0,
+    slippageBps: 0,
+    ...over,
+  });
 }
 
 describe('candle momentum', () => {
@@ -199,6 +208,92 @@ describe('candle momentum', () => {
     engine.onTick(T0 + 32_000, 100.2);
     engine.onTick(T0 + 61_000, 100.2); // rise: one vote to sell
     expect(engine.trades).toHaveLength(0);
+  });
+});
+
+describe('fees in the rules', () => {
+  it('does not trade a grid step that cannot pay the round trip', () => {
+    // Fee 8 plus slippage 10 per side give a 36 bps round trip, over a 30 bps step.
+    const engine = new TradingEngine(makeConfig({ gridStepBps: 30 }), 1000);
+    engine.start(T0, 100);
+    expect(engine.roundTripBps).toBe(36);
+    expect(engine.gridPays).toBe(false);
+
+    engine.onTick(T0 + 1000, 99.6);
+    engine.onTick(T0 + 2000, 99.4); // crosses a buy line, but the line loses money
+    expect(engine.trades).toHaveLength(0);
+    expect(engine.gridTrades).toBe(0);
+  });
+
+  it('trades the grid step when it pays the round trip', () => {
+    const engine = new TradingEngine(makeConfig({ gridStepBps: 50 }), 1000);
+    engine.start(T0, 100);
+    expect(engine.gridPays).toBe(true);
+
+    engine.onTick(T0 + 1000, 99.6);
+    engine.onTick(T0 + 2000, 99.4);
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.trades[0].side).toBe('buy');
+  });
+
+  it('needs a candle move that clears moveBps plus the fee round trip', () => {
+    const engine = new TradingEngine(momentumConfig({ feeBps: 8, slippageBps: 10 }), 1000);
+    engine.start(T0, 100);
+    // 25 bps of signal plus 36 bps of costs: the candle must move 61 bps.
+
+    engine.onTick(T0 + 1000, 100);
+    engine.onTick(T0 + 2000, 99.6); // -40 bps: too small to pay for the turn
+    engine.onTick(T0 + 31_000, 99.6);
+    expect(engine.trades).toHaveLength(0);
+
+    engine.onTick(T0 + 32_000, 98.8); // -80 bps inside the next candle
+    engine.onTick(T0 + 61_000, 98.8);
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.trades[0].side).toBe('buy');
+  });
+});
+
+describe('stale feed guard', () => {
+  it('sends no order on a tick that follows a long feed gap', () => {
+    const engine = new TradingEngine(makeConfig({ staleFeedMs: 5000 }), 1000);
+    engine.start(T0, 100);
+
+    // 30 s with no tick, and the price jumps over the 99.5 buy line.
+    engine.onTick(T0 + 30_000, 100.2);
+    expect(engine.feedStale).toBe(true);
+    expect(engine.trades).toHaveLength(0);
+
+    // The next normal tick clears the flag and trades again.
+    engine.onTick(T0 + 31_000, 99.4);
+    expect(engine.feedStale).toBe(false);
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.trades[0].side).toBe('buy');
+  });
+
+  it('ignores a tick that is not newer than the last one', () => {
+    const engine = new TradingEngine(makeConfig(), 1000);
+    engine.start(T0, 100);
+
+    engine.onTick(T0 + 1000, 99.4);
+    expect(engine.trades).toHaveLength(1);
+
+    engine.onTick(T0 + 1000, 97); // same time: dropped
+    expect(engine.lastPrice).toBe(99.4);
+    expect(engine.trades).toHaveLength(1);
+  });
+
+  it('keeps the day loss limit moving across a feed gap', () => {
+    const engine = new TradingEngine(
+      makeConfig({ dailyLossLimitUsd: 0.5, stopLossBps: 120 }),
+      100,
+    );
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4);
+    engine.onTick(T0 + 2000, 98);
+    expect(engine.dayBlocked).toBe(true);
+
+    engine.onTick(T0 + DAY + 1000, 97);
+    expect(engine.dayBlocked).toBe(false);
   });
 });
 
