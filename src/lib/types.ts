@@ -27,6 +27,8 @@ export interface Config {
   feeBps: number;
   /** Slippage per side, in basis points. */
   slippageBps: number;
+  /** Longest silence between two ticks, in ms, before the feed counts as stale. 0 turns it off. */
+  staleFeedMs: number;
 }
 
 export interface Candle {
@@ -47,6 +49,20 @@ export interface Trade {
   feeUsd: number;
   reason: string;
   pnlUsd?: number;
+}
+
+/**
+ * What the strategy asks for. The venue decides the real size, price and fee.
+ * `limitUsd` is the most USD to spend, or the most USD of SOL to sell.
+ */
+export interface OrderIntent {
+  ts: number;
+  side: Side;
+  /** Price that the strategy saw. The venue adds slippage on top of it. */
+  price: number;
+  reason: string;
+  kind: 'grid' | 'scalp';
+  limitUsd: number;
 }
 
 export interface GridLine {
@@ -79,4 +95,6 @@ export interface Stats {
   dayLossLimitUsd: number;
   /** True when the day loss hit the limit and buys are stopped. */
   dayBlocked: boolean;
+  /** True when the last tick came after a long feed gap. No order was sent on it. */
+  feedStale: boolean;
 }
