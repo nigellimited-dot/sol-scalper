@@ -336,3 +336,23 @@ describe('grid strategy switch regression', () => {
     expect(engine.trades).toHaveLength(0);
   });
 });
+
+
+describe('feed recovery rebase', () => {
+  it('preserves the paper position and clears signal state when the feed recovers', () => {
+    const engine = new TradingEngine(makeConfig(), 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4);
+    expect(engine.sol).toBeGreaterThan(0);
+    const solBefore = engine.sol;
+    const tradesBefore = engine.trades.length;
+
+    engine.rebase(T0 + 5000, 80);
+
+    expect(engine.sol).toBe(solBefore);
+    expect(engine.trades).toHaveLength(tradesBefore);
+    expect(engine.lastPrice).toBe(80);
+    expect(engine.liveCandle).toBeNull();
+    expect(engine.feedStale).toBe(false);
+  });
+});
