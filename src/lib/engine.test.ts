@@ -354,7 +354,7 @@ describe('feed recovery rebase', () => {
     expect(engine.sol).toBe(solBefore);
     expect(engine.trades).toHaveLength(tradesBefore);
     expect(engine.lastPrice).toBe(80);
-    expect(engine.liveCandle).toBeNull();
+    expect(engine.liveCandle).toMatchObject({ open: 80, high: 80, low: 80, close: 80 });
     expect(engine.feedStale).toBe(false);
   });
 });
