@@ -175,7 +175,8 @@ describe('candle momentum', () => {
     engine.onTick(T0 + 31_000, 100.6); // closes it: buys
     expect(engine.sol).toBeGreaterThan(0);
 
-    engine.onTick(T0 + 32_000, 100.5); // fall inside the next candle
+    engine.onTick(T0 + 32_000, 100.5); // opens the next candle
+    engine.onTick(T0 + 60_000, 99.4); // fall inside the next candle
     engine.onTick(T0 + 61_000, 99.4); // closes it: sells
 
     expect(engine.trades[0].side).toBe('sell');
@@ -206,6 +207,7 @@ describe('candle momentum', () => {
     engine.onTick(T0 + 2000, 100.5);
     engine.onTick(T0 + 31_000, 100.5); // rise: one vote to buy
     engine.onTick(T0 + 32_000, 100.2);
+    engine.onTick(T0 + 60_000, 99.8);
     engine.onTick(T0 + 61_000, 99.8); // fall: one vote to sell
     expect(engine.trades).toHaveLength(0);
   });
@@ -247,6 +249,7 @@ describe('fees in the rules', () => {
     expect(engine.trades).toHaveLength(0);
 
     engine.onTick(T0 + 32_000, 101.2); // +80 bps inside the next candle
+    engine.onTick(T0 + 60_000, 101.2);
     engine.onTick(T0 + 61_000, 101.2);
     expect(engine.trades).toHaveLength(1);
     expect(engine.trades[0].side).toBe('buy');
@@ -303,7 +306,7 @@ describe('take profit', () => {
     engine.start(T0, 100);
 
     engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, 99.4);
+    engine.onTick(T0 + 2000, 100.6);
     engine.onTick(T0 + 31_000, 100.6); // rise candle: buys
     const solBefore = engine.sol;
     expect(solBefore).toBeGreaterThan(0);
