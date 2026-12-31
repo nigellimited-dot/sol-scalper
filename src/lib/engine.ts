@@ -195,6 +195,8 @@ export class TradingEngine {
     this.agreeSide = null;
     this.anchor = price;
     this.venue.markPrice(price);
+    // Recovery may occur after UTC midnight; reset the daily risk window first.
+    this.rollDay(ts);
     this.buildGrid();
     this.touchEquity(ts);
   }
