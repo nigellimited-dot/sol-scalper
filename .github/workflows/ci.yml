@@ -1,10 +1,15 @@
 name: CI
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [main, feat/dex-terminal-dashboard]
+    paths-ignore: ['package-lock.json']
   pull_request:
     branches: [main]
+    paths-ignore: ['package-lock.json']
 
 jobs:
   build:
@@ -15,15 +20,29 @@ jobs:
         with:
           node-version: 20
           cache: npm
-      - name: Install
-        run: npm ci
+      - name: Refresh lockfile and install
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm ci
       - name: Production dependency audit
         run: npm audit --omit=dev --audit-level=high
-      - name: Full dependency audit report (non-blocking)
+      - name: Full dependency audit report
         run: |
           npm audit --json > /tmp/npm-audit.json || true
           node -e "const a=require('/tmp/npm-audit.json'); console.log('Dependency audit summary:', JSON.stringify(a.metadata?.vulnerabilities ?? {})); for (const [name,v] of Object.entries(a.vulnerabilities ?? {})) console.log(JSON.stringify({package:name,severity:v.severity,isDirect:v.isDirect,range:v.range,fixAvailable:v.fixAvailable,advisories:(v.via ?? []).filter(x=>typeof x==='object').map(x=>({title:x.title,url:x.url,range:x.range}))}));"
+      - name: Enforce full dependency audit
+        run: npm audit --audit-level=moderate
       - name: Test
         run: npm test
       - name: Typecheck and build
         run: npm run build
+
+      - name: Commit regenerated lockfile
+        if: success() && github.event_name == 'push'
+        run: |
+          if git diff --quiet -- package-lock.json; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "chore: refresh lockfile for patched build tooling"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
