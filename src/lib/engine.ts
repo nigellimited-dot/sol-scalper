@@ -2,6 +2,8 @@ import { PaperVenue } from './venue';
 import type { Candle, Config, GridLine, OrderIntent, Side, Stats, Trade } from './types';
 
 export const DEFAULT_CONFIG: Config = {
+  gridEnabled: true,
+  momentumEnabled: true,
   candleSec: 30,
   moveBps: 25,
   confirmCandles: 1,
@@ -292,6 +294,7 @@ export class TradingEngine {
     // One candle of the pause is used up at each close.
     if (this.cooldownLeft > 0) this.cooldownLeft -= 1;
 
+    if (!this.cfg.momentumEnabled) { this.agree = 0; this.agreeSide = null; return; }
     const { moveBps, confirmCandles } = this.cfg;
     const move = ((closed.close - closed.open) / closed.open) * BPS;
     this.lastCandleMoveBps = move;
@@ -342,6 +345,7 @@ export class TradingEngine {
   }
 
   private checkGrid(ts: number, price: number, orders: OrderIntent[]): void {
+    if (!this.cfg.gridEnabled) return;
     // A step that cannot pay the round trip only moves money to the venue.
     if (!this.gridPays) return;
     const { gridLevels, gridStepBps, orderUsd } = this.cfg;
