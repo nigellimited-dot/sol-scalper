@@ -43,7 +43,7 @@ export async function fetchHistoricalCandles(
 
   const nowSec = Math.floor(nowMs / 1000);
   const completeBefore = Math.floor(nowSec / BAR_SECONDS) * BAR_SECONDS;
-  const collected = new Map<number, HistoricalCandle[] extends never ? never : HistoricalCandle>();
+  const collected = new Map<number, HistoricalCandle>();
   let before = nowSec;
   let pages = 0;
 
@@ -79,7 +79,7 @@ export async function fetchHistoricalCandles(
       if (!Array.isArray(row) || row.length < 6) continue;
       const [timestamp, open, high, low, close, volume] = row.map(Number);
       if (![timestamp, open, high, low, close, volume].every(Number.isFinite)) continue;
-      if (timestamp <= 0 || timestamp >= completeBefore || open <= 0 || high <= 0 || low <= 0 || close <= 0 || volume < 0) continue;
+      if (timestamp <= 0 || timestamp >= completeBefore || timestamp >= before || open <= 0 || high <= 0 || low <= 0 || close <= 0 || volume < 0) continue;
       if (high < Math.max(open, close, low) || low > Math.min(open, close, high)) continue;
       collected.set(timestamp, { timestamp, open, high, low, close, volume });
       oldest = Math.min(oldest, timestamp);
