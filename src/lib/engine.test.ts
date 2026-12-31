@@ -452,8 +452,10 @@ describe('cooldown signal boundary', () => {
     engine.onTick(T0 + 91_000, 102.5); // final paused candle closes
     expect(engine.cooldownLeft).toBe(0);
     expect(engine.trades).toHaveLength(2);
-    engine.onTick(T0 + 120_000, 103.5);
-    engine.onTick(T0 + 121_000, 103.5); // next candle may trade
+    engine.onTick(T0 + 120_000, 103.5); // opens the next candle
+    engine.onTick(T0 + 121_000, 103.5);
+    expect(engine.trades).toHaveLength(2);
+    engine.onTick(T0 + 150_000, 103.5); // closes that candle after cooldown has ended
     expect(engine.trades).toHaveLength(3);
     expect(engine.trades[0].side).toBe('buy');
   });
