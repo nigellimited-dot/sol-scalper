@@ -65,6 +65,8 @@ export interface OrderIntent {
   reason: string;
   kind: 'grid' | 'scalp';
   limitUsd: number;
+  /** Optional per-SOL cost basis for a strategy-owned partial sell. */
+  costBasisUsdPerSol?: number;
 }
 
 export interface GridLine {
