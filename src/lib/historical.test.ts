@@ -64,7 +64,7 @@ describe('historical DEX replay', () => {
 
   it('requires 60-second strategy candles and enough historical data', () => {
     expect(() => runHistoricalBacktest({ ...DEFAULT_CONFIG, candleSec: 30 }, candles, pool)).toThrow('60-second candles only');
-    expect(() => runHistoricalBacktest(DEFAULT_CONFIG, candles.slice(0, 10), pool)).toThrow('At least 30');
+    expect(() => runHistoricalBacktest({ ...DEFAULT_CONFIG, candleSec: 60 }, candles.slice(0, 10), pool)).toThrow('At least 30');
   });
 
   it('replays ordered close-only candles through the real paper engine', () => {
