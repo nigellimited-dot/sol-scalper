@@ -391,7 +391,9 @@ export class TradingEngine {
 
   private checkRisk(ts: number, price: number, orders: OrderIntent[]): boolean {
     if (this.sol <= EPS || this.avgCostUsd <= 0) return false;
-    const pnlBps = (price / this.avgCostUsd - 1) * BPS;
+    const exitFill = price * (1 - this.cfg.slippageBps / BPS);
+    const netExitPerSol = exitFill * (1 - this.cfg.feeBps / BPS);
+    const pnlBps = (netExitPerSol / this.avgCostUsd - 1) * BPS;
     if (pnlBps >= this.cfg.takeProfitBps) {
       this.send(orders, ts, 'sell', price, 'take profit +' + pnlBps.toFixed(0) + ' bps', 'scalp', Infinity);
       return true;
