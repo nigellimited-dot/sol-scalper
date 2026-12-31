@@ -23,10 +23,9 @@ export default function App() {
 
   const engineRef = useRef(new TradingEngine(DEFAULT_CONFIG));
   const feedRef = useRef(makeSimFeed(198.4, 11));
-  const modeRef = useRef<FeedMode>('sim');
+  const rebaseRef = useRef(true);
   const busyRef = useRef(false);
 
-  modeRef.current = feedMode;
   const engine = engineRef.current;
 
   useEffect(() => {
@@ -41,35 +40,47 @@ export default function App() {
     const tick = () => {
       if (busyRef.current) return;
       const now = Date.now();
-      if (modeRef.current === 'live') {
+      if (feedMode === 'live') {
         busyRef.current = true;
         fetchSolPrice()
           .then((price) => {
             if (!alive) return;
-            engineRef.current.onTick(now, price);
+            if (rebaseRef.current) {
+              engineRef.current.rebase(now, price);
+              rebaseRef.current = false;
+            } else {
+              engineRef.current.onTick(now, price);
+            }
+            setFeedNote('Live SOL/USD · Jupiter Price API v3');
             bump();
           })
           .catch((err: unknown) => {
             if (!alive) return;
-            setFeedNote(`Live feed failed (${String((err as Error).message)}). Using simulated prices.`);
-            engineRef.current.onTick(now, feedRef.current.next());
+            setFeedNote(`LIVE FEED ERROR · ${String((err as Error).message)} · trading stopped`);
+            setRunning(false);
             bump();
           })
           .finally(() => {
             busyRef.current = false;
           });
       } else {
-        engineRef.current.onTick(now, feedRef.current.next());
+        const simPrice = feedRef.current.next();
+        if (rebaseRef.current) {
+          engineRef.current.rebase(now, simPrice);
+          rebaseRef.current = false;
+        } else {
+          engineRef.current.onTick(now, simPrice);
+        }
         bump();
       }
     };
 
-    const id = window.setInterval(tick, 1000);
+    const id = window.setInterval(tick, feedMode === 'live' ? 2500 : 1000);
     return () => {
       alive = false;
       window.clearInterval(id);
     };
-  }, [running]);
+  }, [running, feedMode]);
 
   const reset = () => {
     engineRef.current = new TradingEngine(cfg);
@@ -104,6 +115,7 @@ export default function App() {
               className={feedMode === 'sim' ? 'active' : ''}
               onClick={() => {
                 setFeedMode('sim');
+                rebaseRef.current = true;
                 setFeedNote('Simulated market · random walk');
                 bump();
               }}
@@ -114,7 +126,8 @@ export default function App() {
               className={feedMode === 'live' ? 'active' : ''}
               onClick={() => {
                 setFeedMode('live');
-                setFeedNote('Live SOL/USD from Binance');
+                rebaseRef.current = true;
+                setFeedNote('Connecting to Jupiter Price API v3…');
                 bump();
               }}
             >
