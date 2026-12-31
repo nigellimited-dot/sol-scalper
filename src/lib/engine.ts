@@ -42,8 +42,8 @@ interface OpenCandle {
  * Rules:
  *  1. Grid. Buy one lot when the price falls through a grid level, sell one lot
  *     when it rises through a level. This earns the range.
- *  2. Candle momentum. When a closed candle falls by moveBps, buy. When it rises
- *     by moveBps, sell the position. This follows a fast move. Candle length is
+ *  2. Candle momentum. When a closed candle rises by moveBps, buy. When it falls
+ *     by moveBps, sell the position. This follows the prevailing move. Candle length is
  *     30 or 60 seconds.
  *  3. Risk. Take profit and stop loss close the whole position.
  *
@@ -319,7 +319,7 @@ export class TradingEngine {
     this.lastCandleMoveBps = move;
     // The move must clear moveBps after the fee round trip.
     const need = moveBps + this.roundTripBps;
-    const side: Side | null = move <= -need ? 'buy' : move >= need ? 'sell' : null;
+    const side: Side | null = move >= need ? 'buy' : move <= -need ? 'sell' : null;
 
     if (!side) {
       this.agree = 0;
@@ -341,7 +341,7 @@ export class TradingEngine {
         ts,
         'sell',
         this.lastPrice,
-        `candle +${move.toFixed(1)} bps`,
+        `candle ${move.toFixed(1)} bps`,
         'scalp',
         Infinity,
       );
