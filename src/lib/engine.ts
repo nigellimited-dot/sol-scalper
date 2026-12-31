@@ -81,6 +81,8 @@ export class TradingEngine {
   private cur: OpenCandle | null = null;
   private agree = 0;
   private agreeSide: Side | null = null;
+  /** SOL bought by grid orders; grid exits may only consume this inventory. */
+  private gridLotsSol = 0;
 
   constructor(cfg: Config, startUsd = 1000) {
     this.cfg = { ...cfg };
@@ -196,7 +198,7 @@ export class TradingEngine {
   /** Take one price tick. Returns the orders that the venue should fill. */
   onTick(ts: number, price: number): OrderIntent[] {
     const orders: OrderIntent[] = [];
-    if (!Number.isFinite(price) || price <= 0) return orders;
+    if (!Number.isFinite(ts) || !Number.isFinite(price) || price <= 0) return orders;
     if (this.lastPrice === 0) {
       this.start(ts, price);
       return orders;
@@ -222,18 +224,29 @@ export class TradingEngine {
       return orders;
     }
     this.feedStale = false;
-    this.pushTick(ts, price, orders);
-    this.checkRisk(ts, price, orders);
+    const momentumSignal = this.pushTick(ts, price);
+    // Protective exits have absolute priority. Never reopen on the same tick.
+    if (this.checkRisk(ts, price, orders)) {
+      this.touchEquity(ts);
+      return orders;
+    }
+    // At most one strategy order per tick. Momentum wins arbitration over grid.
+    if (momentumSignal && this.cfg.momentumEnabled) {
+      const filled = this.send(orders, ts, momentumSignal.side, price, momentumSignal.reason, 'scalp', momentumSignal.side === 'sell' ? Infinity : this.cfg.orderUsd);
+      if (filled) { this.touchEquity(ts); return orders; }
+    }
     if (this.cfg.gridEnabled) this.checkGrid(ts, price, orders);
     this.touchEquity(ts);
     return orders;
   }
 
   setConfig(cfg: Config): void {
-    const gridChanged =
-      cfg.gridLevels !== this.cfg.gridLevels || cfg.gridStepBps !== this.cfg.gridStepBps;
+    const gridChanged = cfg.gridLevels !== this.cfg.gridLevels || cfg.gridStepBps !== this.cfg.gridStepBps;
+    const signalChanged = cfg.candleSec !== this.cfg.candleSec || cfg.moveBps !== this.cfg.moveBps
+      || cfg.confirmCandles !== this.cfg.confirmCandles || cfg.momentumEnabled !== this.cfg.momentumEnabled;
     this.cfg = { ...cfg };
     this.venue.setConfig(cfg);
+    if (signalChanged) { this.cur = null; this.agree = 0; this.agreeSide = null; }
     if (gridChanged) this.buildGrid();
     if (this.cfg.dailyLossLimitUsd <= 0) this.dayBlocked = false;
   }
@@ -285,26 +298,27 @@ export class TradingEngine {
 
   // --- candles and signals -------------------------------------------------
 
-  private pushTick(ts: number, price: number, orders: OrderIntent[]): void {
+  private pushTick(ts: number, price: number): { side: Side; reason: string } | null {
     const { candleSec } = this.cfg;
     const bucket = Math.floor(ts / (candleSec * 1000));
     if (!this.cur) {
       this.cur = { bucket, ts, open: price, high: price, low: price, close: price };
-      return;
+      return null;
     }
     if (bucket === this.cur.bucket) {
       this.cur.high = Math.max(this.cur.high, price);
       this.cur.low = Math.min(this.cur.low, price);
       this.cur.close = price;
-      return;
+      return null;
     }
-    this.closeCandle(ts, orders);
+    const signal = this.closeCandle();
     this.cur = { bucket, ts, open: price, high: price, low: price, close: price };
+    return signal;
   }
 
-  private closeCandle(ts: number, orders: OrderIntent[]): void {
+  private closeCandle(): { side: Side; reason: string } | null {
     const c = this.cur;
-    if (!c) return;
+    if (!c) return null;
     const closed: Candle = { ts: c.ts, open: c.open, high: c.high, low: c.low, close: c.close };
     this.candles.push(closed);
     if (this.candles.length > MAX_CANDLES) this.candles.shift();
@@ -313,7 +327,7 @@ export class TradingEngine {
     // One candle of the pause is used up at each close.
     if (this.cooldownLeft > 0) this.cooldownLeft -= 1;
 
-    if (!this.cfg.momentumEnabled) { this.agree = 0; this.agreeSide = null; return; }
+    if (!this.cfg.momentumEnabled) { this.agree = 0; this.agreeSide = null; return null; }
     const { moveBps, confirmCandles } = this.cfg;
     const move = ((closed.close - closed.open) / closed.open) * BPS;
     this.lastCandleMoveBps = move;
@@ -324,28 +338,15 @@ export class TradingEngine {
     if (!side) {
       this.agree = 0;
       this.agreeSide = null;
-      return;
+      return null;
     }
     if (this.agreeSide === side) this.agree += 1;
     else {
       this.agreeSide = side;
       this.agree = 1;
     }
-    if (this.agree < Math.max(1, confirmCandles)) return;
-
-    if (side === 'buy') {
-      this.send(orders, ts, 'buy', this.lastPrice, `candle ${move.toFixed(1)} bps`, 'scalp');
-    } else {
-      this.send(
-        orders,
-        ts,
-        'sell',
-        this.lastPrice,
-        `candle ${move.toFixed(1)} bps`,
-        'scalp',
-        Infinity,
-      );
-    }
+    if (this.agree < Math.max(1, confirmCandles)) return null;
+    return { side, reason: 'candle ' + move.toFixed(1) + ' bps' };
   }
 
   // --- grid ----------------------------------------------------------------
@@ -364,48 +365,38 @@ export class TradingEngine {
   }
 
   private checkGrid(ts: number, price: number, orders: OrderIntent[]): void {
-    if (!this.cfg.gridEnabled) return;
-    // A step that cannot pay the round trip only moves money to the venue.
-    if (!this.gridPays) return;
+    if (!this.cfg.gridEnabled || !this.gridPays) return;
     const { gridLevels, gridStepBps, orderUsd } = this.cfg;
     const edge = this.anchor * (1 + (gridLevels * gridStepBps) / BPS);
     const lowEdge = this.anchor * (1 - (gridLevels * gridStepBps) / BPS);
-    if (price > edge || price < lowEdge) {
-      this.anchor = price;
-      this.buildGrid();
-      return;
-    }
-    for (const line of this.grid) {
-      const crossedDown = this.prevPrice > line.price && price <= line.price;
-      const crossedUp = this.prevPrice < line.price && price >= line.price;
-      if (crossedDown && line.side === 'buy') {
-        this.send(orders, ts, 'buy', price, `grid ${line.price.toFixed(3)}`, 'grid');
-      } else if (crossedUp && line.side === 'sell') {
-        this.send(orders, ts, 'sell', price, `grid ${line.price.toFixed(3)}`, 'grid', orderUsd);
-      }
+    if (price > edge || price < lowEdge) { this.anchor = price; this.buildGrid(); return; }
+    // Execute only the first level crossed in the direction of travel.
+    const crossedDown = this.grid.filter((line) => line.side === 'buy' && this.prevPrice > line.price && price <= line.price).sort((a,b) => b.price-a.price)[0];
+    const crossedUp = this.grid.filter((line) => line.side === 'sell' && this.prevPrice < line.price && price >= line.price).sort((a,b) => a.price-b.price)[0];
+    if (crossedDown) {
+      this.send(orders, ts, 'buy', price, 'grid buy ' + crossedDown.price.toFixed(3), 'grid', orderUsd);
+    } else if (crossedUp && this.gridLotsSol > EPS) {
+      const expectedFill = price * (1 - this.cfg.slippageBps / BPS);
+      const sellUsd = Math.min(orderUsd, this.gridLotsSol * expectedFill);
+      this.send(orders, ts, 'sell', price, 'grid sell ' + crossedUp.price.toFixed(3), 'grid', sellUsd);
     }
   }
 
   // --- risk ----------------------------------------------------------------
 
-  private checkRisk(ts: number, price: number, orders: OrderIntent[]): void {
-    if (this.sol <= EPS || this.avgCostUsd <= 0) return;
+  private checkRisk(ts: number, price: number, orders: OrderIntent[]): boolean {
+    if (this.sol <= EPS || this.avgCostUsd <= 0) return false;
     const pnlBps = (price / this.avgCostUsd - 1) * BPS;
     if (pnlBps >= this.cfg.takeProfitBps) {
-      this.send(
-        orders,
-        ts,
-        'sell',
-        price,
-        `take profit +${pnlBps.toFixed(0)} bps`,
-        'scalp',
-        Infinity,
-      );
-    } else if (pnlBps <= -this.cfg.stopLossBps) {
-      this.send(orders, ts, 'sell', price, `stop loss ${pnlBps.toFixed(0)} bps`, 'scalp', Infinity);
-      // Do not buy straight back into the same drop.
-      this.cooldownLeft = this.cfg.cooldownCandles;
+      this.send(orders, ts, 'sell', price, 'take profit +' + pnlBps.toFixed(0) + ' bps', 'scalp', Infinity);
+      return true;
     }
+    if (pnlBps <= -this.cfg.stopLossBps) {
+      const fill = this.send(orders, ts, 'sell', price, 'stop loss ' + pnlBps.toFixed(0) + ' bps', 'scalp', Infinity);
+      if (fill) this.cooldownLeft = this.cfg.cooldownCandles;
+      return true;
+    }
+    return false;
   }
 
   // --- orders --------------------------------------------------------------
@@ -422,11 +413,16 @@ export class TradingEngine {
     reason: string,
     kind: 'grid' | 'scalp',
     limitUsd = this.cfg.orderUsd,
-  ): void {
-    if (side === 'buy' && (this.cooldownLeft > 0 || this.dayBlocked)) return;
+  ): Trade | null {
+    if (side === 'buy' && (this.cooldownLeft > 0 || this.dayBlocked)) return null;
     const order: OrderIntent = { ts, side, price, reason, kind, limitUsd };
     const fill = this.venue.submit(order);
-    if (fill) orders.push(order);
+    if (!fill) return null;
+    orders.push(order);
+    if (kind === 'grid' && side === 'buy') this.gridLotsSol += fill.sol;
+    if (kind === 'grid' && side === 'sell') this.gridLotsSol = Math.max(0, this.gridLotsSol - fill.sol);
+    if (kind === 'scalp' && side === 'sell') this.gridLotsSol = 0;
+    return fill;
   }
 
   private touchEquity(ts: number): void {
@@ -434,6 +430,8 @@ export class TradingEngine {
     if (e > this.peakEquity) this.peakEquity = e;
     const dd = ((this.peakEquity - e) / this.peakEquity) * 100;
     if (dd > this.maxDdPct) this.maxDdPct = dd;
+    this.dayPnlUsd = e - this.dayStartEquity;
+    if (this.cfg.dailyLossLimitUsd > 0 && this.dayPnlUsd <= -this.cfg.dailyLossLimitUsd) this.dayBlocked = true;
     void ts;
   }
 }
