@@ -176,7 +176,7 @@ describe('candle momentum', () => {
     expect(engine.sol).toBeGreaterThan(0);
 
     engine.onTick(T0 + 32_000, 100.5); // opens the next candle
-    engine.onTick(T0 + 60_000, 99.4); // fall inside the next candle
+    engine.onTick(T0 + 59_000, 99.4); // fall inside the next candle
     engine.onTick(T0 + 61_000, 99.4); // closes it: sells
 
     expect(engine.trades[0].side).toBe('sell');
@@ -302,16 +302,14 @@ describe('stale feed guard', () => {
 
 describe('take profit', () => {
   it('closes the whole position', () => {
-    const engine = new TradingEngine(momentumConfig({ takeProfitBps: 70 }), 1000);
+    const engine = new TradingEngine(makeConfig({ takeProfitBps: 70, momentumEnabled: false }), 1000);
     engine.start(T0, 100);
 
-    engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, 100.6);
-    engine.onTick(T0 + 31_000, 100.6); // rise candle: buys
+    engine.onTick(T0 + 1000, 99.4); // grid buy
     const solBefore = engine.sol;
     expect(solBefore).toBeGreaterThan(0);
 
-    engine.onTick(T0 + 32_000, 101.8); // about +120 bps: take profit
+    engine.onTick(T0 + 2000, 100.6); // about +120 bps: take profit
 
     const last = engine.trades[0];
     expect(last.side).toBe('sell');
