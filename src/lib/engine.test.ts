@@ -395,7 +395,8 @@ describe('strategy arbitration and inventory ownership', () => {
     const engine = new TradingEngine(cfg, 1000);
     engine.start(T0, 100);
     engine.onTick(T0 + 1000, 100.4);
-    engine.onTick(T0 + 31_000, 101.2); // momentum buy wins over crossed grid sell
+    engine.onTick(T0 + 2000, 101.2);
+    engine.onTick(T0 + 31_000, 101.2); // closed rising candle buys
     expect(engine.sol).toBeGreaterThan(0);
     engine.setConfig({ ...cfg, momentumEnabled: false });
     engine.onTick(T0 + 32_000, 104); // re-anchor grid beyond outer band
