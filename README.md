@@ -74,9 +74,14 @@ Start balance is 1000 USD. The bot holds USDC and SOL.
 
 - `src/lib/engine.ts` — paper broker and all three rule sets.
 - `src/lib/feed.ts` — read-only Solana DEX SOL/USDC price feed; synthetic generator is backtest-only.
-- `src/lib/backtest.ts` — replay of simulated 1 second ticks through a fresh engine.
+- `src/lib/backtest.ts` — replay of synthetic 1 second ticks through a fresh engine.
+- `src/lib/historical.ts` — public GeckoTerminal one-minute OHLCV fetch and close-only replay for the selected SOL/USDC pool.
 - `src/App.tsx` — the dashboard: chart, settings, grid ladder, fills, backtest.
 - `src/components/*` — chart, settings, stats, ladder, log, backtest panel.
+
+## Historical DEX replay
+
+The Backtest panel includes a separate historical replay using the selected live SOL/USDC pool address and GeckoTerminal public OHLCV. It supports 2-hour and 24-hour windows with completed 1-minute candles. Select the 1-minute candle setting before running it; 30-second strategy replay requires trade/tick history that this public candle endpoint does not provide. Historical entries are evaluated at the next minute's open. Intraminute highs/lows are intentionally not guessed, so grid crossings and protective exits inside a minute can be missed. The output is a research diagnostic, not proof of profitability or execution quality. The public API is beta, cached, and rate-limited; historical fetch failures stop the replay rather than substituting synthetic data.
 
 ## Execution boundary
 
