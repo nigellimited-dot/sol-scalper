@@ -462,3 +462,23 @@ describe('cooldown signal boundary', () => {
     expect(engine.trades[0].side).toBe('buy');
   });
 });
+
+
+describe('risk thresholds after execution costs', () => {
+  it('does not trigger take profit until net exit proceeds clear the threshold', () => {
+    const cfg = makeConfig({
+      momentumEnabled: false, takeProfitBps: 70,
+      feeBps: 8, slippageBps: 10, gridStepBps: 50,
+    });
+    const engine = new TradingEngine(cfg, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4); // grid buy
+    expect(engine.sol).toBeGreaterThan(0);
+    engine.onTick(T0 + 2000, 100.4); // gross mark looks profitable, net exit is below +70 bps
+    expect(engine.sol).toBeGreaterThan(0);
+    expect(engine.trades[0].reason).toContain('grid');
+    engine.onTick(T0 + 3000, 100.6); // net proceeds now clear the take-profit threshold
+    expect(engine.trades[0].reason).toContain('take profit');
+    expect(engine.sol).toBe(0);
+  });
+});
