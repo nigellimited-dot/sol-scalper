@@ -360,6 +360,26 @@ describe('feed recovery rebase', () => {
 });
 
 
+describe('feed recovery day rollover', () => {
+  it('resets the daily loss window when the first recovered mark is on a new UTC day', () => {
+    const engine = new TradingEngine(
+      makeConfig({ dailyLossLimitUsd: 0.5, stopLossBps: 120 }),
+      100,
+    );
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4);
+    engine.onTick(T0 + 2000, 98);
+    expect(engine.dayBlocked).toBe(true);
+    expect(engine.dayPnlUsd).toBeLessThanOrEqual(-0.5);
+
+    engine.rebase(T0 + DAY + 1000, 97);
+
+    expect(engine.dayBlocked).toBe(false);
+    expect(engine.dayPnlUsd).toBe(0);
+    expect(engine.dayStartEquity).toBeCloseTo(engine.equityUsd, 8);
+  });
+});
+
 describe('strategy arbitration and inventory ownership', () => {
   it('executes at most one strategy order when momentum and grid trigger together', () => {
     const cfg = makeConfig({
