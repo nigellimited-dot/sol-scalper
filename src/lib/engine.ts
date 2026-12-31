@@ -83,6 +83,8 @@ export class TradingEngine {
   private agreeSide: Side | null = null;
   /** SOL bought by grid orders; grid exits may only consume this inventory. */
   private gridLotsSol = 0;
+  /** USD cost basis (including entry fees) for grid-owned SOL only. */
+  private gridLotsCostUsd = 0;
   /** Keep the pause active for the whole candle-close tick that consumes its final count. */
   private cooldownGateThisTick = false;
 
@@ -382,6 +384,10 @@ export class TradingEngine {
       this.send(orders, ts, 'buy', price, 'grid buy ' + crossedDown.price.toFixed(3), 'grid', orderUsd);
     } else if (crossedUp && this.gridLotsSol > EPS) {
       const expectedFill = price * (1 - this.cfg.slippageBps / BPS);
+      const expectedNetPerSol = expectedFill * (1 - this.cfg.feeBps / BPS);
+      const gridCostPerSol = this.gridLotsCostUsd / this.gridLotsSol;
+      // Re-anchoring must never turn a grid exit into a loss-making dump.
+      if (expectedNetPerSol <= gridCostPerSol) return;
       const sellUsd = Math.min(orderUsd, this.gridLotsSol * expectedFill);
       this.send(orders, ts, 'sell', price, 'grid sell ' + crossedUp.price.toFixed(3), 'grid', sellUsd);
     }
@@ -426,9 +432,19 @@ export class TradingEngine {
     const fill = this.venue.submit(order);
     if (!fill) return null;
     orders.push(order);
-    if (kind === 'grid' && side === 'buy') this.gridLotsSol += fill.sol;
-    if (kind === 'grid' && side === 'sell') this.gridLotsSol = Math.max(0, this.gridLotsSol - fill.sol);
-    if (kind === 'scalp' && side === 'sell') this.gridLotsSol = 0;
+    if (kind === 'grid' && side === 'buy') {
+      this.gridLotsSol += fill.sol;
+      this.gridLotsCostUsd += fill.usd;
+    }
+    if (kind === 'grid' && side === 'sell' && this.gridLotsSol > EPS) {
+      const allocatedCost = (this.gridLotsCostUsd / this.gridLotsSol) * fill.sol;
+      this.gridLotsSol = Math.max(0, this.gridLotsSol - fill.sol);
+      this.gridLotsCostUsd = Math.max(0, this.gridLotsCostUsd - allocatedCost);
+    }
+    if (kind === 'scalp' && side === 'sell') {
+      this.gridLotsSol = 0;
+      this.gridLotsCostUsd = 0;
+    }
     return fill;
   }
 
