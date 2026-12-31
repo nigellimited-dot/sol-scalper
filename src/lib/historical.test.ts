@@ -106,8 +106,8 @@ describe('historical DEX replay', () => {
     };
 
     const result = runHistoricalBacktest(cfg, gapCandles, pool);
-    // The first observed candle after a data gap is a re-anchor, not a signal.
-    expect(result.stats.scalpTrades).toBe(0);
-    expect(result.stats.trades).toBe(0);
+    // The recovered open seeds a fresh candle; only its own open-to-close move may signal.
+    expect(result.stats.scalpTrades).toBe(1);
+    expect(result.stats.trades).toBe(1);
   });
 });
