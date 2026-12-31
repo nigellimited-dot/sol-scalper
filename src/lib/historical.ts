@@ -108,7 +108,17 @@ export function runHistoricalBacktest(cfg: Config, candles: HistoricalCandle[], 
 
   for (let i = 0; i < ordered.length; i += 1) {
     const candle = ordered[i];
-    if (i > 0) engine.onTick(candle.timestamp * 1000, candle.open);
+    if (i > 0) {
+      const previous = ordered[i - 1];
+      // Missing minute bars are an unknown price interval: re-anchor at the next
+      // observed open instead of letting the engine bridge the gap or create a
+      // zero-range candle from the recovered close.
+      if (candle.timestamp - previous.timestamp > BAR_SECONDS) {
+        engine.rebase(candle.timestamp * 1000, candle.open);
+      } else {
+        engine.onTick(candle.timestamp * 1000, candle.open);
+      }
+    }
     engine.onTick(candle.timestamp * 1000 + 59_000, candle.close);
   }
 
