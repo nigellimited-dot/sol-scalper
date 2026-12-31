@@ -318,3 +318,30 @@ describe('take profit', () => {
     expect(engine.stats().wins).toBe(1);
   });
 });
+
+
+describe('independent strategy switches', () => {
+  it('does not place grid orders when grid is disabled', () => {
+    const engine = new TradingEngine(makeConfig({ gridEnabled: false, momentumEnabled: false }), 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4);
+    engine.onTick(T0 + 2000, 99.0);
+    expect(engine.trades).toHaveLength(0);
+  });
+  it('does not place momentum orders when momentum is disabled', () => {
+    const engine = new TradingEngine(momentumConfig({ momentumEnabled: false }), 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 100);
+    engine.onTick(T0 + 2000, 99.0);
+    engine.onTick(T0 + 31_000, 99.0);
+    expect(engine.trades).toHaveLength(0);
+  });
+  it('keeps grid trading available when momentum is disabled', () => {
+    const engine = new TradingEngine(makeConfig({ momentumEnabled: false }), 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4);
+    engine.onTick(T0 + 2000, 99.0);
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.trades[0].reason).toContain('grid');
+  });
+});
