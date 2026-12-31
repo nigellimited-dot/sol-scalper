@@ -32,6 +32,19 @@ describe('paper venue accounting and limits', () => {
     expect(venue.sol).toBe(0);
   });
 
+  it('uses the sold strategy lot cost basis and preserves the remaining blended basis', () => {
+    const venue = new PaperVenue({ ...DEFAULT_CONFIG, maxPositionUsd: 1000, feeBps: 0, slippageBps: 0 }, 1000);
+    venue.markPrice(100);
+    expect(venue.submit({ ...buy, limitUsd: 100, price: 100 })).not.toBeNull(); // grid lot: 1 SOL, $100 basis
+    expect(venue.submit({ ...buy, kind: 'scalp', limitUsd: 100, price: 200 })).not.toBeNull(); // momentum lot: 0.5 SOL, $200 basis
+    const sold = venue.submit({ ...buy, side: 'sell', price: 200, limitUsd: 50, costBasisUsdPerSol: 100 });
+    expect(sold?.sol).toBeCloseTo(0.25, 10);
+    expect(sold?.pnlUsd).toBeCloseTo(25, 8);
+    expect(venue.realizedUsd).toBeCloseTo(25, 8);
+    expect(venue.sol).toBeCloseTo(1.25, 10);
+    expect(venue.avgCostUsd).toBeCloseTo(160, 8);
+  });
+
   it('caps full-position sells at the actual SOL balance', () => {
     const venue = new PaperVenue({ ...DEFAULT_CONFIG, feeBps: 0, slippageBps: 0 }, 1000);
     expect(venue.submit(buy)).not.toBeNull();
