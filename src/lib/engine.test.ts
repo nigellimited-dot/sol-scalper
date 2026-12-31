@@ -358,3 +358,71 @@ describe('feed recovery rebase', () => {
     expect(engine.feedStale).toBe(false);
   });
 });
+
+
+describe('strategy arbitration and inventory ownership', () => {
+  it('executes at most one strategy order when momentum and grid trigger together', () => {
+    const cfg = makeConfig({
+      gridEnabled: true, momentumEnabled: true, moveBps: 10,
+      feeBps: 0, slippageBps: 0, takeProfitBps: 10_000, stopLossBps: 10_000,
+    });
+    const engine = new TradingEngine(cfg, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4); // grid buy
+    engine.onTick(T0 + 2000, 100.4); // open rising candle
+    const orders = engine.onTick(T0 + 31_000, 101.2); // momentum buy and grid sell level crossed
+    expect(orders).toHaveLength(1);
+    expect(engine.trades).toHaveLength(2);
+    expect(engine.trades[0].reason).toContain('candle');
+    expect(engine.gridTrades).toBe(1);
+    expect(engine.scalpTrades).toBe(1);
+  });
+
+  it('executes only the first grid level after a multi-level price jump', () => {
+    const engine = new TradingEngine(makeConfig({ momentumEnabled: false }), 1000);
+    engine.start(T0, 100);
+    const orders = engine.onTick(T0 + 1000, 98.7);
+    expect(orders).toHaveLength(1);
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.trades[0].reason).toContain('grid buy 99.500');
+  });
+
+  it('does not let grid sells consume SOL bought by candle momentum', () => {
+    const cfg = makeConfig({
+      gridEnabled: true, momentumEnabled: true, moveBps: 10,
+      feeBps: 0, slippageBps: 0, takeProfitBps: 10_000, stopLossBps: 10_000,
+    });
+    const engine = new TradingEngine(cfg, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 100.4);
+    engine.onTick(T0 + 31_000, 101.2); // momentum buy wins over crossed grid sell
+    expect(engine.sol).toBeGreaterThan(0);
+    engine.setConfig({ ...cfg, momentumEnabled: false });
+    engine.onTick(T0 + 32_000, 104); // re-anchor grid beyond outer band
+    engine.onTick(T0 + 33_000, 104.6); // cross new sell level, but no grid-owned SOL
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.sol).toBeGreaterThan(0);
+  });
+
+  it('gives take-profit priority over a grid buy on the same tick', () => {
+    const base = makeConfig({ momentumEnabled: false, takeProfitBps: 10_000, feeBps: 0, slippageBps: 0 });
+    const engine = new TradingEngine(base, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4); // grid position
+    engine.onTick(T0 + 2000, 103.2); // re-anchor without taking profit
+    engine.setConfig({ ...base, takeProfitBps: 70 });
+    const orders = engine.onTick(T0 + 3000, 102.4); // profitable exit and lower grid level crossed
+    expect(orders).toHaveLength(1);
+    expect(engine.trades).toHaveLength(2);
+    expect(engine.trades[0].reason).toContain('take profit');
+    expect(engine.sol).toBe(0);
+  });
+
+  it('updates daily P&L immediately after a fresh mark', () => {
+    const engine = new TradingEngine(makeConfig({ momentumEnabled: false, dailyLossLimitUsd: 0 }), 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4);
+    engine.onTick(T0 + 2000, 98.5);
+    expect(engine.dayPnlUsd).toBeCloseTo(engine.equityUsd - engine.dayStartEquity, 8);
+  });
+});
