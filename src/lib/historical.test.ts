@@ -78,10 +78,10 @@ describe('historical DEX replay', () => {
 
   it('restarts candle formation after missing minute bars instead of bridging the gap', () => {
     const base = 1_700_000_040;
-    const gapCandles: HistoricalCandle[] = Array.from({ length: 32 }, (_, i) => {
+    const gapCandles: HistoricalCandle[] = Array.from({ length: 34 }, (_, i) => {
       const missingGap = i >= 30 ? 120 : 0;
       const timestamp = base + i * 60 + missingGap;
-      const isSignalBar = i === 30;
+      const isSignalBar = i === 32;
       return {
         timestamp,
         open: 100,
