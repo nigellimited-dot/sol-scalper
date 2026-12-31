@@ -188,12 +188,12 @@ describe('candle momentum', () => {
     engine.start(T0, 100);
 
     engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, 99.5);
+    engine.onTick(T0 + 2000, 100.5);
     engine.onTick(T0 + 31_000, 100.5); // first rise: no trade yet
     expect(engine.trades).toHaveLength(0);
 
     engine.onTick(T0 + 32_000, 100.8);
-    engine.onTick(T0 + 61_000, 100.8); // second rise: the signal agrees
+    engine.onTick(T0 + 61_000, 101.3); // second rise: the signal agrees
     expect(engine.trades).toHaveLength(1);
     expect(engine.trades[0].side).toBe('buy');
   });
@@ -203,7 +203,7 @@ describe('candle momentum', () => {
     engine.start(T0, 100);
 
     engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, 99.5);
+    engine.onTick(T0 + 2000, 100.5);
     engine.onTick(T0 + 31_000, 100.5); // rise: one vote to buy
     engine.onTick(T0 + 32_000, 100.2);
     engine.onTick(T0 + 61_000, 99.8); // fall: one vote to sell
@@ -242,12 +242,12 @@ describe('fees in the rules', () => {
     // 25 bps of signal plus 36 bps of costs: the candle must move 61 bps.
 
     engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, +100.4); // +40 bps: too small to pay for the turn
-    engine.onTick(T0 + 31_000, 99.6);
+    engine.onTick(T0 + 2000, 100.4); // +40 bps: too small to pay for the turn
+    engine.onTick(T0 + 31_000, 100.4);
     expect(engine.trades).toHaveLength(0);
 
-    engine.onTick(T0 + 32_000, 100.8); // +80 bps inside the next candle
-    engine.onTick(T0 + 61_000, 100.8);
+    engine.onTick(T0 + 32_000, 101.2); // +80 bps inside the next candle
+    engine.onTick(T0 + 61_000, 101.2);
     expect(engine.trades).toHaveLength(1);
     expect(engine.trades[0].side).toBe('buy');
   });
@@ -321,7 +321,7 @@ describe('take profit', () => {
 
 
 describe('independent strategy switches',()=>{
- it('disables grid orders without disabling candle momentum',()=>{const engine=new TradingEngine(momentumConfig({gridEnabled:false,momentumEnabled:true}),1000);engine.start(T0,100);engine.onTick(T0+1000,100);engine.onTick(T0+2000,99.5);engine.onTick(T0+31_000,99.5);expect(engine.trades).toHaveLength(1);expect(engine.trades[0].reason).toContain('candle');expect(engine.gridTrades).toBe(0);});
+ it('disables grid orders without disabling candle momentum',()=>{const engine=new TradingEngine(momentumConfig({gridEnabled:false,momentumEnabled:true}),1000);engine.start(T0,100);engine.onTick(T0+1000,100);engine.onTick(T0+2000,100.5);engine.onTick(T0+31_000,100.5);expect(engine.trades).toHaveLength(1);expect(engine.trades[0].reason).toContain('candle');expect(engine.gridTrades).toBe(0);});
  it('disables candle momentum without disabling grid orders',()=>{const engine=new TradingEngine(makeConfig({gridEnabled:true,momentumEnabled:false}),1000);engine.start(T0,100);engine.onTick(T0+1000,99.6);engine.onTick(T0+2000,99.4);expect(engine.trades).toHaveLength(1);expect(engine.trades[0].reason).toContain('grid');expect(engine.scalpTrades).toBe(0);});
 });
 
