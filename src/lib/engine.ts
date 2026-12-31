@@ -205,7 +205,7 @@ export class TradingEngine {
     this.feedStale = false;
     this.pushTick(ts, price, orders);
     this.checkRisk(ts, price, orders);
-    this.checkGrid(ts, price, orders);
+    if (this.cfg.gridEnabled) this.checkGrid(ts, price, orders);
     this.touchEquity(ts);
     return orders;
   }
