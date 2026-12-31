@@ -427,3 +427,34 @@ describe('strategy arbitration and inventory ownership', () => {
     expect(engine.dayPnlUsd).toBeCloseTo(engine.equityUsd - engine.dayStartEquity, 8);
   });
 });
+
+
+describe('cooldown signal boundary', () => {
+  it('does not buy on the candle close that consumes the final cooldown count', () => {
+    const cfg = makeConfig({
+      gridEnabled: false, momentumEnabled: true, moveBps: 10,
+      feeBps: 0, slippageBps: 0, takeProfitBps: 10_000,
+      stopLossBps: 100, cooldownCandles: 2,
+    });
+    const engine = new TradingEngine(cfg, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 100);
+    engine.onTick(T0 + 2000, 100.5);
+    engine.onTick(T0 + 31_000, 100.5); // momentum buy
+    expect(engine.sol).toBeGreaterThan(0);
+    engine.onTick(T0 + 32_000, 99); // stop loss; two full candles paused
+    expect(engine.cooldownLeft).toBe(2);
+    engine.onTick(T0 + 60_000, 101.2);
+    engine.onTick(T0 + 61_000, 101.2); // first paused candle closes
+    expect(engine.cooldownLeft).toBe(1);
+    expect(engine.trades).toHaveLength(2);
+    engine.onTick(T0 + 90_000, 102.5);
+    engine.onTick(T0 + 91_000, 102.5); // final paused candle closes
+    expect(engine.cooldownLeft).toBe(0);
+    expect(engine.trades).toHaveLength(2);
+    engine.onTick(T0 + 120_000, 103.5);
+    engine.onTick(T0 + 121_000, 103.5); // next candle may trade
+    expect(engine.trades).toHaveLength(3);
+    expect(engine.trades[0].side).toBe('buy');
+  });
+});
