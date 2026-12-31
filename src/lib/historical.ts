@@ -85,7 +85,7 @@ export async function fetchHistoricalCandles(
       oldest = Math.min(oldest, timestamp);
     }
     pages += 1;
-    if (rows.length === 0 || oldest >= before) break;
+    if (rows.length === 0 || rows.length < limit || oldest >= before) break;
     before = oldest - 1;
   }
 
