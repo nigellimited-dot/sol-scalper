@@ -12,7 +12,7 @@ const pair = (pairAddress: string, liquidity: number, price = '150') => ({
 afterEach(() => vi.unstubAllGlobals());
 
 describe('Solana DEX price feed', () => {
-  it('selects the most liquid SOL/USDC Solana pool', async () => {
+  it('uses a bounded request timeout for the public DEX feed', async () => {\n    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ pairs: [pair('timeout-check', 1000)] }), { status: 200 }));\n    vi.stubGlobal('fetch', fetchMock);\n    await fetchDexSolPrice();\n    const options = fetchMock.mock.calls[0][1] as RequestInit;\n    expect(options.signal).toBeInstanceOf(AbortSignal);\n  });\n\n  it('selects the most liquid SOL/USDC Solana pool', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ pairs: [
       pair('low-liquidity', 1000, '149'), pair('deep-pool', 50000, '151'),
       { ...pair('wrong-chain', 90000), chainId: 'ethereum' },
