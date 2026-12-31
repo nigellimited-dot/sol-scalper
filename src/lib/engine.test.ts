@@ -194,6 +194,7 @@ describe('candle momentum', () => {
     expect(engine.trades).toHaveLength(0);
 
     engine.onTick(T0 + 32_000, 100.8);
+    engine.onTick(T0 + 60_000, 101.3);
     engine.onTick(T0 + 61_000, 101.3); // second rise: the signal agrees
     expect(engine.trades).toHaveLength(1);
     expect(engine.trades[0].side).toBe('buy');
