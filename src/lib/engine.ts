@@ -174,6 +174,25 @@ export class TradingEngine {
     this.touchEquity(ts);
   }
 
+  /**
+   * Re-anchor after a feed outage. Preserve the paper wallet and ledger while
+   * clearing candle and confirmation state so an unseen gap cannot signal.
+   */
+  rebase(ts: number, price: number): void {
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(ts)) return;
+    this.lastPrice = price;
+    this.prevPrice = price;
+    this.lastTs = ts;
+    this.feedStale = false;
+    this.cur = null;
+    this.agree = 0;
+    this.agreeSide = null;
+    this.anchor = price;
+    this.venue.markPrice(price);
+    this.buildGrid();
+    this.touchEquity(ts);
+  }
+
   /** Take one price tick. Returns the orders that the venue should fill. */
   onTick(ts: number, price: number): OrderIntent[] {
     const orders: OrderIntent[] = [];
