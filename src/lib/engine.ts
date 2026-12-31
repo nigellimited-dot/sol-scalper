@@ -425,8 +425,8 @@ export class TradingEngine {
   ): void {
     if (side === 'buy' && (this.cooldownLeft > 0 || this.dayBlocked)) return;
     const order: OrderIntent = { ts, side, price, reason, kind, limitUsd };
-    this.venue.submit(order);
-    orders.push(order);
+    const fill = this.venue.submit(order);
+    if (fill) orders.push(order);
   }
 
   private touchEquity(ts: number): void {
