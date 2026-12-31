@@ -13,7 +13,7 @@ interface Props {
   onRunHistorical: (minutes: number) => void;
 }
 
-export function BacktestPanel({ cfg, result, onRun }: Props) {
+export function BacktestPanel({ cfg, result, onRun, historicalResult, historicalError, historicalLoading, canRunHistorical, onRunHistorical }: Props) {
   return (
     <div>
       <div className="panel-head">
@@ -28,7 +28,7 @@ export function BacktestPanel({ cfg, result, onRun }: Props) {
           <button className="btn" disabled={!canRunHistorical || historicalLoading} onClick={() => onRunHistorical(120)}>
             Run 2h DEX replay
           </button>
-          <button className="btn ghost" disabled={!arguments[0]} onClick={() => onRunHistorical(1440)}>
+          <button className="btn ghost" disabled={!canRunHistorical || historicalLoading} onClick={() => onRunHistorical(1440)}>
             Run 24h DEX replay
           </button>
         </div>
