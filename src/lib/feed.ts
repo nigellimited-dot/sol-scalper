@@ -1,31 +1,31 @@
-/** Price feeds. Both return one SOL/USD price per call. */
-
+/** Public Solana DEX-derived reference price from Jupiter Price API v3. */
+export const SOL_MINT = 'So11111111111111111111111111111111111111112';
+export async function fetchSolPrice(): Promise<number> {
+  const url = `https://api.jup.ag/price/v3?ids=${SOL_MINT}`;
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Jupiter price feed returned ${res.status}`);
+  const data: unknown = await res.json();
+  if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Jupiter returned an invalid price response');
+  const token = (data as Record<string, unknown>)[SOL_MINT];
+  if (!token || typeof token !== 'object' || Array.isArray(token)) throw new Error('Jupiter did not return a reliable SOL price');
+  const price = (token as { usdPrice?: unknown }).usdPrice;
+  if (typeof price !== 'number' || !Number.isFinite(price) || price <= 0) throw new Error('Jupiter returned an invalid SOL USD price');
+  return price;
+}
+export interface SimFeed { next: () => number; price: () => number; }
 function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
+    let t = (a += 0x6d2b79f5);
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-
 function gauss(rnd: () => number): number {
-  const u = Math.max(rnd(), 1e-9);
-  const v = rnd();
+  const u = Math.max(rnd(), 1e-9), v = rnd();
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
-
-export interface SimFeed {
-  next: () => number;
-  price: () => number;
-}
-
-/**
- * Simulated market: random walk with slow mean reversion and a slow trend, so
- * the chart shows both ranges (grid earns) and fast moves (candle signal fires).
- */
 export function makeSimFeed(startPrice = 198.4, seed = 11, sigma = 0.0006): SimFeed {
   const rnd = mulberry32(seed);
   let price = startPrice;
@@ -42,14 +42,4 @@ export function makeSimFeed(startPrice = 198.4, seed = 11, sigma = 0.0006): SimF
     },
     price: () => price,
   };
-}
-
-/** Public SOL/USD price from Binance. No key is needed. */
-export async function fetchSolPrice(): Promise<number> {
-  const res = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=SOLUSDT');
-  if (!res.ok) throw new Error(`price feed returned ${res.status}`);
-  const data: unknown = await res.json();
-  const price = Number((data as { price?: string }).price);
-  if (!Number.isFinite(price) || price <= 0) throw new Error('bad price in response');
-  return price;
 }
