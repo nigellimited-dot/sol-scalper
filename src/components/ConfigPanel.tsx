@@ -44,6 +44,21 @@ export function ConfigPanel({ cfg, onChange }: Props) {
 
   return (
     <div className="config">
+      <div className="group-title">Strategy engines</div>
+      <div className="row">
+        <span className="row-label">Grid strategy<em>range entries and exits</em></span>
+        <div className="seg grow">
+          <button className={cfg.gridEnabled ? 'active' : ''} onClick={() => set({ gridEnabled: true })}>On</button>
+          <button className={!cfg.gridEnabled ? 'active' : ''} onClick={() => set({ gridEnabled: false })}>Off</button>
+        </div>
+      </div>
+      <div className="row">
+        <span className="row-label">Momentum strategy<em>closed-candle signals</em></span>
+        <div className="seg grow">
+          <button className={cfg.momentumEnabled ? 'active' : ''} onClick={() => set({ momentumEnabled: true })}>On</button>
+          <button className={!cfg.momentumEnabled ? 'active' : ''} onClick={() => set({ momentumEnabled: false })}>Off</button>
+        </div>
+      </div>
       <div className="group-title">Candle signal</div>
       <div className="row">
         <span className="row-label">Candle length<em>signal window</em></span>
