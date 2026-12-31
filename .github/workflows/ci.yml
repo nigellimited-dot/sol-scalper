@@ -17,6 +17,8 @@ jobs:
           cache: npm
       - name: Install
         run: npm ci
+      - name: Production dependency audit
+        run: npm audit --omit=dev --audit-level=high
       - name: Test
         run: npm test
       - name: Typecheck and build
