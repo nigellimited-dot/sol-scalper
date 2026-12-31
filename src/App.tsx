@@ -1,7 +1,6 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
-import { DEFAULT_CONFIG } from './lib/engine';
-import { TradingEngine } from './lib/engine';
-import { fetchSolPrice, makeSimFeed } from './lib/feed';
+import { DEFAULT_CONFIG, TradingEngine } from './lib/engine';
+import { fetchDexSolPrice, type DexSolPrice } from './lib/feed';
 import { runBacktest, type BacktestResult } from './lib/backtest';
 import type { Config } from './lib/types';
 import { Chart } from './components/Chart';
@@ -11,226 +10,21 @@ import { GridLadder } from './components/GridLadder';
 import { TradeLog } from './components/TradeLog';
 import { BacktestPanel } from './components/BacktestPanel';
 
-type FeedMode = 'sim' | 'live';
-
-export default function App() {
-  const [cfg, setCfg] = useState<Config>(DEFAULT_CONFIG);
-  const [running, setRunning] = useState(true);
-  const [feedMode, setFeedMode] = useState<FeedMode>('sim');
-  const [feedNote, setFeedNote] = useState('Simulated market · seed 11');
-  const [, bump] = useReducer((n: number) => n + 1, 0);
-  const [backtest, setBacktest] = useState<BacktestResult | null>(null);
-
-  const engineRef = useRef(new TradingEngine(DEFAULT_CONFIG));
-  const feedRef = useRef(makeSimFeed(198.4, 11));
-  const modeRef = useRef<FeedMode>('sim');
-  const busyRef = useRef(false);
-
-  modeRef.current = feedMode;
-  const engine = engineRef.current;
-
-  useEffect(() => {
-    engine.setConfig(cfg);
-    bump();
-  }, [cfg, engine]);
-
-  useEffect(() => {
-    if (!running) return;
-    let alive = true;
-
-    const tick = () => {
-      if (busyRef.current) return;
-      const now = Date.now();
-      if (modeRef.current === 'live') {
-        busyRef.current = true;
-        fetchSolPrice()
-          .then((price) => {
-            if (!alive) return;
-            engineRef.current.onTick(now, price);
-            bump();
-          })
-          .catch((err: unknown) => {
-            if (!alive) return;
-            setFeedNote(`Live feed failed (${String((err as Error).message)}). Using simulated prices.`);
-            engineRef.current.onTick(now, feedRef.current.next());
-            bump();
-          })
-          .finally(() => {
-            busyRef.current = false;
-          });
-      } else {
-        engineRef.current.onTick(now, feedRef.current.next());
-        bump();
-      }
-    };
-
-    const id = window.setInterval(tick, 1000);
-    return () => {
-      alive = false;
-      window.clearInterval(id);
-    };
-  }, [running]);
-
-  const reset = () => {
-    engineRef.current = new TradingEngine(cfg);
-    feedRef.current = makeSimFeed(198.4, Math.floor(Math.random() * 100000));
-    setBacktest(null);
-    bump();
-  };
-
-  const stats = engine.stats();
-  const price = engine.lastPrice;
-  const dayGood = stats.dayPnlUsd >= 0;
-
-  return (
-    <div className="app">
-      <header className="top">
-        <div className="brand">
-          <span className="logo">SOL</span>
-          <div>
-            <h1>SOL Scalper</h1>
-            <p>
-              Grid + {cfg.candleSec}s candle momentum · paper trading
-            </p>
-          </div>
-        </div>
-        <div className="top-actions">
-          <div className="status">
-            <span className={`dot ${running ? 'on' : 'off'}`} />
-            {running ? 'Running' : 'Paused'}
-          </div>
-          <div className="seg">
-            <button
-              className={feedMode === 'sim' ? 'active' : ''}
-              onClick={() => {
-                setFeedMode('sim');
-                setFeedNote('Simulated market · random walk');
-                bump();
-              }}
-            >
-              Sim
-            </button>
-            <button
-              className={feedMode === 'live' ? 'active' : ''}
-              onClick={() => {
-                setFeedMode('live');
-                setFeedNote('Live SOL/USD from Binance');
-                bump();
-              }}
-            >
-              Live
-            </button>
-          </div>
-          <button className="btn" onClick={() => setRunning((r) => !r)}>
-            {running ? 'Pause' : 'Start'}
-          </button>
-          <button className="btn ghost" onClick={reset}>
-            Reset
-          </button>
-        </div>
-      </header>
-
-      <div className="feed-note">
-        <span className="chip">
-          <i className={`dot ${running ? 'on' : 'off'}`} />
-          {feedNote}
-        </span>
-        <span className="chip price">
-          <span className="lbl">SOL</span>
-          <b>{price ? `$${price.toFixed(3)}` : 'waiting'}</b>
-        </span>
-        {stats.dayLossLimitUsd > 0 && (
-          <span className={`chip ${stats.dayBlocked ? 'day-stop' : dayGood ? 'good' : ''}`}>
-            <span className="lbl">day P&amp;L</span>
-            <b>
-              {stats.dayPnlUsd >= 0 ? '+' : '−'}${Math.abs(stats.dayPnlUsd).toFixed(2)}
-            </b>
-            <span className="lbl">
-              limit −${stats.dayLossLimitUsd.toFixed(0)}
-              {stats.dayBlocked ? ' · hit, no new buys until tomorrow' : ''}
-            </span>
-          </span>
-        )}
-        {stats.feedStale && (
-          <span className="chip cool">feed gap · no order on this tick</span>
-        )}
-        {stats.cooldownLeft > 0 && (
-          <span className="chip cool">
-            pause after stop loss: {stats.cooldownLeft}{' '}
-            {stats.cooldownLeft === 1 ? 'candle' : 'candles'} left
-          </span>
-        )}
-      </div>
-
-      <StatsBar stats={stats} />
-
-      <div className="layout">
-        <div className="col">
-        <section className="panel chart-panel">
-          <div className="panel-head">
-            <h2>Price, grid and fills</h2>
-            <div className="legend">
-              <span><i className="sw buy" /> grid buy</span>
-              <span><i className="sw sell" /> grid sell</span>
-              <span><i className="sw mark" /> fill</span>
-            </div>
-          </div>
-          <Chart
-            candles={engine.candles}
-            current={engine.liveCandle}
-            grid={engine.grid}
-            trades={engine.trades}
-            price={price}
-            candleSec={cfg.candleSec}
-          />
-        </section>
-
-        <section className="panel">
-          <div className="panel-head">
-            <h2>Grid ladder</h2>
-            <span className="muted small">anchor ${engine.anchor.toFixed(3)}</span>
-          </div>
-          <GridLadder grid={engine.grid} price={price} />
-        </section>
-        </div>
-
-        <div className="col">
-        <section className="panel">
-          <div className="panel-head">
-            <h2>Strategy settings</h2>
-            <span className="muted small">changes apply at once</span>
-          </div>
-          <ConfigPanel cfg={cfg} onChange={setCfg} />
-        </section>
-
-        <section className="panel">
-          <div className="panel-head">
-            <h2>Fills</h2>
-            <span className="muted small">{stats.trades} total</span>
-          </div>
-          <TradeLog trades={engine.trades} />
-        </section>
-        </div>
-
-        <section className="panel wide">
-          <BacktestPanel
-            cfg={cfg}
-            result={backtest}
-            onRun={(minutes) => setBacktest(runBacktest(cfg, minutes))}
-          />
-        </section>
-      </div>
-
-      <footer className="foot">
-        <p>
-          Paper trading only. No wallet, no key, no real order. Fees {cfg.feeBps} bps and slippage{' '}
-          {cfg.slippageBps} bps per side are charged on every fill.
-        </p>
-        <p className="muted">
-          Risk: a fast drop fills many grid buys at once. Check the max position limit before any
-          live run.
-        </p>
-      </footer>
-    </div>
-  );
+type FeedHealth='connecting'|'healthy'|'error';
+export default function App(){
+ const [cfg,setCfg]=useState<Config>(DEFAULT_CONFIG),[running,setRunning]=useState(true);
+ const [health,setHealth]=useState<FeedHealth>('connecting'),[note,setNote]=useState('Connecting to Solana DEX pools…');
+ const [market,setMarket]=useState<DexSolPrice|null>(null),[,bump]=useReducer((n:number)=>n+1,0);
+ const [backtest,setBacktest]=useState<BacktestResult|null>(null),engineRef=useRef(new TradingEngine(DEFAULT_CONFIG)),busy=useRef(false),engine=engineRef.current;
+ useEffect(()=>{engine.setConfig(cfg);bump();},[cfg,engine]);
+ useEffect(()=>{if(!running)return;let alive=true;const tick=async()=>{if(busy.current)return;busy.current=true;try{const quote=await fetchDexSolPrice();if(!alive)return;engineRef.current.onTick(Date.now(),quote.priceUsd);setMarket(quote);setHealth('healthy');setNote(`Solana DEX · ${quote.dexId} · SOL/USDC`);bump();}catch(error){if(!alive)return;const message=error instanceof Error?error.message:'unknown feed error';setHealth('error');setNote(`DEX feed unavailable · engine held · ${message}`);}finally{busy.current=false;}};void tick();const id=window.setInterval(()=>void tick(),2500);return()=>{alive=false;window.clearInterval(id);};},[running]);
+ const reset=()=>{engineRef.current=new TradingEngine(cfg);setBacktest(null);bump();};
+ const stats=engine.stats(),price=engine.lastPrice,dayGood=stats.dayPnlUsd>=0;
+ return <div className="app">
+  <header className="top"><div className="brand"><span className="logo">◎</span><div><h1>SOL Scalper</h1><p>Solana DEX market data · independent paper strategies</p></div></div><div className="top-actions"><div className="status"><span className={`dot ${health==='healthy'&&running?'on':'off'}`}/>{!running?'Paused':health==='healthy'?'DEX live':health==='error'?'Feed unavailable':'Connecting'}</div><button className="btn" onClick={()=>setRunning(v=>!v)}>{running?'Pause':'Resume'}</button><button className="btn ghost" onClick={reset}>Reset paper ledger</button></div></header>
+  <div className="feed-note"><span className={`chip ${health==='error'?'day-stop':health==='healthy'?'good':'cool'}`}><i className={`dot ${health==='healthy'?'on':'off'}`}/>{note}</span><span className="chip price"><span className="lbl">SOL / USDC</span><b>{price>0?`$${price.toFixed(3)}`:'waiting for DEX quote'}</b></span>{market&&<span className="chip"><span className="lbl">pool liquidity</span><b>${market.liquidityUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</b></span>}{market&&<span className="chip"><span className="lbl">24h volume</span><b>${market.volume24hUsd.toLocaleString(undefined,{maximumFractionDigits:0})}</b></span>}{stats.dayLossLimitUsd>0&&<span className={`chip ${stats.dayBlocked?'day-stop':dayGood?'good':''}`}><span className="lbl">day P&amp;L</span><b>{stats.dayPnlUsd>=0?'+':'−'}${Math.abs(stats.dayPnlUsd).toFixed(2)}</b><span className="lbl">limit −${stats.dayLossLimitUsd.toFixed(0)}{stats.dayBlocked?' · buys blocked':''}</span></span>}{stats.feedStale&&<span className="chip cool">feed gap · no order on this tick</span>}{stats.cooldownLeft>0&&<span className="chip cool">stop-loss pause: {stats.cooldownLeft} candle(s)</span>}</div>
+  <StatsBar stats={stats}/><div className="layout"><div className="col"><section className="panel chart-panel"><div className="panel-head"><h2>SOL/USDC price, grid and fills</h2><div className="legend"><span><i className="sw buy"/> grid buy</span><span><i className="sw sell"/> grid sell</span><span><i className="sw mark"/> fill</span></div></div>{health==='error'&&engine.candles.length===0?<p className="muted small">Chart waits for a valid Solana DEX quote. No synthetic market is substituted.</p>:<Chart candles={engine.candles} current={engine.liveCandle} grid={engine.grid} trades={engine.trades} price={price} candleSec={cfg.candleSec}/>}</section><section className="panel"><div className="panel-head"><h2>Grid ladder</h2><span className="muted small">anchor ${engine.anchor.toFixed(3)}</span></div>{cfg.gridEnabled?<GridLadder grid={engine.grid} price={price}/>:<p className="muted small">Grid strategy is disabled.</p>}</section></div>
+  <div className="col"><section className="panel"><div className="panel-head"><h2>Strategy settings</h2><span className="muted small">strategies run independently</span></div><ConfigPanel cfg={cfg} onChange={setCfg}/></section><section className="panel"><div className="panel-head"><h2>Recent paper fills</h2><span className="muted small">{stats.trades} total</span></div><TradeLog trades={engine.trades}/></section></div><section className="panel wide"><BacktestPanel cfg={cfg} result={backtest} onRun={minutes=>setBacktest(runBacktest(cfg,minutes))}/></section></div>
+  <footer className="foot"><p>Paper execution only. No wallet connection, signing, or real orders. Runtime prices come from Solana DEX SOL/USDC pools only.</p><p className="muted">If the DEX feed fails, engine ticks stop. Synthetic prices are used only inside the isolated backtest. Fees {cfg.feeBps} bps and slippage {cfg.slippageBps} bps per side are charged in the paper venue.</p></footer>
+ </div>;
 }
