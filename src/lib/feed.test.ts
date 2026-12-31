@@ -58,6 +58,19 @@ describe('Solana DEX price feed', () => {
     await expect(fetchDexSolPrice()).rejects.toThrow('DEX feed returned HTTP 503');
   });
 
+  it('rejects malformed JSON shapes without throwing a property-access error', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('null', { status: 200 })));
+    await expect(fetchDexSolPrice()).rejects.toThrow('DEX feed returned an invalid pair list');
+  });
+
+  it('ignores pools with non-finite liquidity or malformed pair addresses', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ pairs: [
+      pair('infinite-liquidity', Infinity),
+      { ...pair('valid-liquidity', 1000), pairAddress: null },
+    ] }), { status: 200 })));
+    await expect(fetchDexSolPrice()).rejects.toThrow('No liquid Solana SOL/USDC DEX pool was found');
+  });
+
   it('rejects when no valid liquid SOL/USDC pool is present', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ pairs: [pair('empty', 0)] }), { status: 200 })));
     await expect(fetchDexSolPrice()).rejects.toThrow('No liquid Solana SOL/USDC DEX pool was found');
