@@ -83,6 +83,8 @@ export class TradingEngine {
   private agreeSide: Side | null = null;
   /** SOL bought by grid orders; grid exits may only consume this inventory. */
   private gridLotsSol = 0;
+  /** Keep the pause active for the whole candle-close tick that consumes its final count. */
+  private cooldownGateThisTick = false;
 
   constructor(cfg: Config, startUsd = 1000) {
     this.cfg = { ...cfg };
@@ -224,18 +226,21 @@ export class TradingEngine {
       return orders;
     }
     this.feedStale = false;
+    this.cooldownGateThisTick = this.cooldownLeft > 0;
     const momentumSignal = this.pushTick(ts, price);
     // Protective exits have absolute priority. Never reopen on the same tick.
     if (this.checkRisk(ts, price, orders)) {
+      this.cooldownGateThisTick = false;
       this.touchEquity(ts);
       return orders;
     }
     // At most one strategy order per tick. Momentum wins arbitration over grid.
     if (momentumSignal && this.cfg.momentumEnabled) {
       const filled = this.send(orders, ts, momentumSignal.side, price, momentumSignal.reason, 'scalp', momentumSignal.side === 'sell' ? Infinity : this.cfg.orderUsd);
-      if (filled) { this.touchEquity(ts); return orders; }
+      if (filled) { this.cooldownGateThisTick = false; this.touchEquity(ts); return orders; }
     }
     if (this.cfg.gridEnabled) this.checkGrid(ts, price, orders);
+    this.cooldownGateThisTick = false;
     this.touchEquity(ts);
     return orders;
   }
@@ -414,7 +419,7 @@ export class TradingEngine {
     kind: 'grid' | 'scalp',
     limitUsd = this.cfg.orderUsd,
   ): Trade | null {
-    if (side === 'buy' && (this.cooldownLeft > 0 || this.dayBlocked)) return null;
+    if (side === 'buy' && (this.cooldownGateThisTick || this.cooldownLeft > 0 || this.dayBlocked)) return null;
     const order: OrderIntent = { ts, side, price, reason, kind, limitUsd };
     const fill = this.venue.submit(order);
     if (!fill) return null;
