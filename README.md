@@ -19,8 +19,8 @@ One engine runs three rules. The live paper session and the backtest use the sam
 ### 1. Candle momentum (30 to 60 second candles)
 
 - Build a candle from the price feed. Select 30 or 60 seconds.
-- When a candle closes **down** by `moveBps`, buy one lot.
-- When a candle closes **up** by `moveBps`, sell the position.
+- When a candle closes **up** by `moveBps`, buy one lot.
+- When a candle closes **down** by `moveBps`, sell the position.
 - `confirmCandles` makes the bot wait for 1 to 3 candles in the same direction.
 - The bot shows the last candle move in basis points (bps). 100 bps = 1%.
 
