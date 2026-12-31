@@ -1,6 +1,10 @@
 export type Side = 'buy' | 'sell';
 
 export interface Config {
+  /** Enable the independent grid strategy. */
+  gridEnabled: boolean;
+  /** Enable the independent candle-momentum strategy. */
+  momentumEnabled: boolean;
   /** Candle length in seconds. The signal looks at one closed candle. */
   candleSec: number;
   /** Minimum move inside one candle that fires a trade, in basis points. */
