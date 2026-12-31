@@ -108,18 +108,21 @@ export function runHistoricalBacktest(cfg: Config, candles: HistoricalCandle[], 
 
   for (let i = 0; i < ordered.length; i += 1) {
     const candle = ordered[i];
+    let reanchoredAfterGap = false;
     if (i > 0) {
       const previous = ordered[i - 1];
-      // Missing minute bars are an unknown price interval: re-anchor at the next
-      // observed open instead of letting the engine bridge the gap or create a
-      // zero-range candle from the recovered close.
+      // Missing minute bars are an unknown price interval. Re-anchor at the
+      // next observed open and discard that first post-gap bar for signals.
       if (candle.timestamp - previous.timestamp > BAR_SECONDS) {
         engine.rebase(candle.timestamp * 1000, candle.open);
+        reanchoredAfterGap = true;
       } else {
         engine.onTick(candle.timestamp * 1000, candle.open);
       }
     }
-    engine.onTick(candle.timestamp * 1000 + 59_000, candle.close);
+    // The first bar after a gap establishes a fresh reference only; it cannot
+    // trigger a strategy order. Resume replay with the following complete bar.
+    if (!reanchoredAfterGap) engine.onTick(candle.timestamp * 1000 + 59_000, candle.close);
   }
 
   return {
