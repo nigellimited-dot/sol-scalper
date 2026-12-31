@@ -6,7 +6,7 @@ const USDC = 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 const pair = (pairAddress: string, liquidity: number, price = '150') => ({
   chainId: 'solana', dexId: 'raydium', pairAddress,
   baseToken: { address: WSOL }, quoteToken: { address: USDC }, priceUsd: price,
-  liquidity: { usd: liquidity }, volume: { h24: 1000 },
+  priceNative: '150', liquidity: { usd: liquidity }, volume: { h24: 1000 },
 });
 
 afterEach(() => vi.unstubAllGlobals());
@@ -21,6 +21,20 @@ describe('Solana DEX price feed', () => {
     await expect(fetchDexSolPrice()).resolves.toEqual({
       priceUsd: 151, dexId: 'raydium', pairAddress: 'deep-pool', liquidityUsd: 50000, volume24hUsd: 1000,
     });
+  });
+
+  it('normalizes a reversed USDC/SOL pair into USD per SOL', async () => {
+    const reversed = {
+      ...pair('reversed-pool', 75000),
+      baseToken: { address: USDC },
+      quoteToken: { address: WSOL },
+      priceUsd: '1',
+      priceNative: '0.0066666667',
+    };
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({ pairs: [reversed] }), { status: 200 })));
+    const quote = await fetchDexSolPrice();
+    expect(quote.priceUsd).toBeCloseTo(150, 2);
+    expect(quote.pairAddress).toBe('reversed-pool');
   });
 
   it('rejects an HTTP failure instead of returning a fallback price', async () => {
