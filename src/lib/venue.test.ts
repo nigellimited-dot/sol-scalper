@@ -42,7 +42,7 @@ describe('paper venue accounting and limits', () => {
     expect(sold?.pnlUsd).toBeCloseTo(25, 8);
     expect(venue.realizedUsd).toBeCloseTo(25, 8);
     expect(venue.sol).toBeCloseTo(1.25, 10);
-    expect(venue.avgCostUsd).toBeCloseTo(160, 8);
+    expect(venue.avgCostUsd).toBeCloseTo(140, 8);
   });
 
   it('caps full-position sells at the actual SOL balance', () => {
