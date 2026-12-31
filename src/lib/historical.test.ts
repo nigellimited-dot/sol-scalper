@@ -75,4 +75,38 @@ describe('historical DEX replay', () => {
     expect(result.bars).toBe(40);
     expect(result.stats.equityUsd).toBeGreaterThan(0);
   });
+
+  it('restarts candle formation after missing minute bars instead of bridging the gap', () => {
+    const base = 1_700_000_040;
+    const gapCandles: HistoricalCandle[] = Array.from({ length: 32 }, (_, i) => {
+      const missingGap = i >= 30 ? 120 : 0;
+      const timestamp = base + i * 60 + missingGap;
+      const isSignalBar = i === 30;
+      return {
+        timestamp,
+        open: 100,
+        high: isSignalBar ? 101.2 : 100,
+        low: 100,
+        close: isSignalBar ? 101.2 : 100,
+        volume: 1000,
+      };
+    });
+    const cfg = {
+      ...DEFAULT_CONFIG,
+      candleSec: 60 as const,
+      gridEnabled: false,
+      momentumEnabled: true,
+      moveBps: 10,
+      confirmCandles: 1,
+      feeBps: 0,
+      slippageBps: 0,
+      takeProfitBps: 10_000,
+      stopLossBps: 10_000,
+      dailyLossLimitUsd: 0,
+    };
+
+    const result = runHistoricalBacktest(cfg, gapCandles, pool);
+    expect(result.stats.scalpTrades).toBe(1);
+    expect(result.stats.trades).toBe(1);
+  });
 });
