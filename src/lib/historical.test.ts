@@ -54,7 +54,7 @@ describe('historical DEX candle feed', () => {
 
 describe('historical DEX replay', () => {
   const candles: HistoricalCandle[] = Array.from({ length: 40 }, (_, i) => ({
-    timestamp: 1_700_000_000 + i * 60,
+    timestamp: 1_700_000_040 + i * 60,
     open: 150 + i * 0.01,
     high: 150.2 + i * 0.01,
     low: 149.8 + i * 0.01,
