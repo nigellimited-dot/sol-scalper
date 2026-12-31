@@ -439,7 +439,12 @@ export class TradingEngine {
     limitUsd = this.cfg.orderUsd,
   ): Trade | null {
     if (side === 'buy' && (this.cooldownGateThisTick || this.cooldownLeft > 0 || this.dayBlocked)) return null;
-    const order: OrderIntent = { ts, side, price, reason, kind, limitUsd };
+    const order: OrderIntent = {
+      ts, side, price, reason, kind, limitUsd,
+      ...(kind === 'grid' && side === 'sell' && this.gridLotsSol > EPS
+        ? { costBasisUsdPerSol: this.gridLotsCostUsd / this.gridLotsSol }
+        : {}),
+    };
     const fill = this.venue.submit(order);
     if (!fill) return null;
     orders.push(order);
