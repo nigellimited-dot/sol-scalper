@@ -2,6 +2,8 @@ import { PaperVenue } from './venue';
 import type { Candle, Config, GridLine, OrderIntent, Side, Stats, Trade } from './types';
 
 export const DEFAULT_CONFIG: Config = {
+  gridEnabled: true,
+  momentumEnabled: true,
   candleSec: 30,
   moveBps: 25,
   confirmCandles: 1,
@@ -172,6 +174,25 @@ export class TradingEngine {
     this.touchEquity(ts);
   }
 
+  /**
+   * Re-anchor after changing price sources. Preserve the paper wallet and
+   * ledger while discarding cross-feed candle and signal state.
+   */
+  rebase(ts: number, price: number): void {
+    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(ts)) return;
+    this.lastPrice = price;
+    this.prevPrice = price;
+    this.lastTs = ts;
+    this.feedStale = false;
+    this.cur = null;
+    this.agree = 0;
+    this.agreeSide = null;
+    this.anchor = price;
+    this.venue.markPrice(price);
+    this.buildGrid();
+    this.touchEquity(ts);
+  }
+
   /** Take one price tick. Returns the orders that the venue should fill. */
   onTick(ts: number, price: number): OrderIntent[] {
     const orders: OrderIntent[] = [];
@@ -203,7 +224,7 @@ export class TradingEngine {
     this.feedStale = false;
     this.pushTick(ts, price, orders);
     this.checkRisk(ts, price, orders);
-    this.checkGrid(ts, price, orders);
+    if (this.cfg.gridEnabled) this.checkGrid(ts, price, orders);
     this.touchEquity(ts);
     return orders;
   }
@@ -291,6 +312,11 @@ export class TradingEngine {
 
     // One candle of the pause is used up at each close.
     if (this.cooldownLeft > 0) this.cooldownLeft -= 1;
+    if (!this.cfg.momentumEnabled) {
+      this.agree = 0;
+      this.agreeSide = null;
+      return;
+    }
 
     const { moveBps, confirmCandles } = this.cfg;
     const move = ((closed.close - closed.open) / closed.open) * BPS;
