@@ -71,8 +71,14 @@ export class PaperVenue {
     const gross = amount * fill;
     const fee = (gross * feeBps) / BPS;
     const net = gross - fee;
-    const pnl = (fill - this.avgCostUsd) * amount - fee;
-    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(net) || net < 0) return null;
+    const totalCostBasis = this.avgCostUsd * this.sol;
+    const costBasisPerSol = Number.isFinite(order.costBasisUsdPerSol) && (order.costBasisUsdPerSol ?? -1) >= 0
+      ? order.costBasisUsdPerSol as number
+      : this.avgCostUsd;
+    const allocatedCostBasis = costBasisPerSol * amount;
+    const pnl = (fill - costBasisPerSol) * amount - fee;
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(net) || net < 0
+      || !Number.isFinite(allocatedCostBasis) || allocatedCostBasis > totalCostBasis + EPS) return null;
     this.cashUsd += net;
     this.sol -= amount;
     this.feesUsd += fee;
@@ -80,6 +86,7 @@ export class PaperVenue {
     if (pnl > 0) this.wins += 1;
     else if (pnl < 0) this.losses += 1;
     if (this.sol <= EPS) { this.sol = 0; this.avgCostUsd = 0; }
+    else this.avgCostUsd = Math.max(0, totalCostBasis - allocatedCostBasis) / this.sol;
     this.count(order.kind);
     return this.record({ ts: order.ts, side: 'sell', price: fill, sol: amount, usd: net, feeUsd: fee, reason: order.reason, pnlUsd: pnl });
   }
