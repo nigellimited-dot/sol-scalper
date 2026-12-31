@@ -64,7 +64,7 @@ Start balance is 1000 USD. The bot holds USDC and SOL.
 ## Files
 
 - `src/lib/engine.ts` — paper broker and all three rule sets.
-- `src/lib/feed.ts` — simulated market and the public Solana DEX SOL/USDC pool price.
+- `src/lib/feed.ts` — read-only Solana DEX SOL/USDC price feed; synthetic generator is backtest-only.
 - `src/lib/backtest.ts` — replay of simulated 1 second ticks through a fresh engine.
 - `src/App.tsx` — the dashboard: chart, settings, grid ladder, fills, backtest.
 - `src/components/*` — chart, settings, stats, ladder, log, backtest panel.
