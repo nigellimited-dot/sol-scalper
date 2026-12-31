@@ -21,6 +21,8 @@ describe('Solana DEX price feed', () => {
     await expect(fetchDexSolPrice()).resolves.toEqual({
       priceUsd: 151, dexId: 'raydium', pairAddress: 'deep-pool', liquidityUsd: 50000, volume24hUsd: 1000,
     });
+    const [, options] = vi.mocked(fetch).mock.calls[0];
+    expect(options?.signal).toBeInstanceOf(AbortSignal);
   });
 
   it('normalizes a reversed USDC/SOL pair into USD per SOL', async () => {
@@ -35,6 +37,12 @@ describe('Solana DEX price feed', () => {
     const quote = await fetchDexSolPrice();
     expect(quote.priceUsd).toBeCloseTo(150, 2);
     expect(quote.pairAddress).toBe('reversed-pool');
+  });
+
+  it('reports a timed-out request clearly and does not fall back to a price', async () => {
+    const timeout = Object.assign(new Error('timed out'), { name: 'TimeoutError' });
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(timeout));
+    await expect(fetchDexSolPrice()).rejects.toThrow('DEX feed request timed out after 8 seconds');
   });
 
   it('rejects an HTTP failure instead of returning a fallback price', async () => {
