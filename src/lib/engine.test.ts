@@ -502,3 +502,25 @@ describe('risk thresholds after execution costs', () => {
     expect(engine.sol).toBe(0);
   });
 });
+
+
+describe('grid cost-basis protection', () => {
+  it('holds grid inventory after a downward re-anchor until net proceeds exceed its cost', () => {
+    const cfg = makeConfig({
+      momentumEnabled: false, feeBps: 0, slippageBps: 0,
+      stopLossBps: 10_000, takeProfitBps: 10_000,
+    });
+    const engine = new TradingEngine(cfg, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4); // grid buy at 99.4
+    expect(engine.sol).toBeGreaterThan(0);
+    engine.onTick(T0 + 2000, 96.8); // price leaves lower band; grid re-anchors
+    engine.onTick(T0 + 3000, 97.4); // new sell level crossed below grid cost basis
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.sol).toBeGreaterThan(0);
+    engine.onTick(T0 + 4000, 99.5); // recovery crosses a sell level above grid cost
+    expect(engine.trades).toHaveLength(2);
+    expect(engine.trades[0].side).toBe('sell');
+    expect(engine.trades[0].reason).toContain('grid sell');
+  });
+});
