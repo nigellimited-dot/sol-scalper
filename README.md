@@ -1,6 +1,6 @@
 # SOL Scalper
 
-A design and working paper-trading simulator for a Solana scalping bot. The bot trades a 30 to 60 second candle and a grid. It needs no wallet and no key.
+A paper-trading terminal for SOL/USDC using read-only Solana DEX market data. Grid and candle-momentum strategies can be enabled independently. It needs no wallet and no key.
 
 **Live app:** https://nigellimited-dot.github.io/sol-scalper/
 
@@ -64,24 +64,28 @@ Start balance is 1000 USD. The bot holds USDC and SOL.
 ## Files
 
 - `src/lib/engine.ts` — paper broker and all three rule sets.
-- `src/lib/feed.ts` — simulated market and the public Binance SOL/USD price.
+- `src/lib/feed.ts` — simulated market and the public Solana DEX SOL/USDC pool price.
 - `src/lib/backtest.ts` — replay of simulated 1 second ticks through a fresh engine.
 - `src/App.tsx` — the dashboard: chart, settings, grid ladder, fills, backtest.
 - `src/components/*` — chart, settings, stats, ladder, log, backtest panel.
+
+## Execution boundary
+
+The browser app is paper-only. Runtime price marks come from DexScreener-indexed Solana SOL/USDC pools. A feed error stops engine ticks; there is no Binance, stale-price, or synthetic runtime fallback. Grid and candle momentum have independent switches. The synthetic generator is used only by the backtest.
 
 ## Going live (not included)
 
 This app has no signing code and no key. To send real orders, add a small server process. Do not put a private key in a browser app.
 
 1. Keep the key in a project secret on the server. Never in the repo or the browser.
-2. Read the price from a Solana RPC websocket (`accountSubscribe` on a SOL/USDC pool) and build candles on the server.
+2. Read pool state from a trusted Solana RPC websocket and build candles on the server; do not treat a third-party price index as an execution quote.
 3. Run the same engine on the server. When it emits a fill, call the Jupiter quote and swap API for the route SOL to USDC or USDC to SOL. Set a slippage limit in the request.
 4. Send one transaction at a time. Confirm it before the next signal. A 30 second candle can overlap a slow confirmation, so drop signals that are older than one candle.
 5. Keep the daily loss limit on and add a kill switch. Start with the smallest lot the pool allows.
 
 ## Limits of this model
 
-- The simulated feed is not the real market. Run the backtest with the live feed before you trust a setting.
+- The backtest uses a synthetic random-walk feed and is not a historical DEX replay. Treat it as a strategy stress test, not evidence of live profitability.
 - A fast drop fills many grid buys at once. This is the main loss mode. Keep the order size small.
 - The daily loss limit uses equity at UTC midnight. In the backtest the window is only 2 hours, so the limit rarely fires. The 24 hour run shows it does.
 - Fees matter. At 8 bps fee plus 10 bps slippage per side, a round trip costs 36 bps. The grid gap and the move trigger must be larger than this cost.
