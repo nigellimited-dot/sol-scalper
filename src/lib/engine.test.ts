@@ -318,3 +318,9 @@ describe('take profit', () => {
     expect(engine.stats().wins).toBe(1);
   });
 });
+
+
+describe('independent strategy switches',()=>{
+ it('disables grid orders without disabling candle momentum',()=>{const engine=new TradingEngine(momentumConfig({gridEnabled:false,momentumEnabled:true}),1000);engine.start(T0,100);engine.onTick(T0+1000,100);engine.onTick(T0+2000,99.5);engine.onTick(T0+31_000,99.5);expect(engine.trades).toHaveLength(1);expect(engine.trades[0].reason).toContain('candle');expect(engine.gridTrades).toBe(0);});
+ it('disables candle momentum without disabling grid orders',()=>{const engine=new TradingEngine(makeConfig({gridEnabled:true,momentumEnabled:false}),1000);engine.start(T0,100);engine.onTick(T0+1000,99.6);engine.onTick(T0+2000,99.4);expect(engine.trades).toHaveLength(1);expect(engine.trades[0].reason).toContain('grid');expect(engine.scalpTrades).toBe(0);});
+});
