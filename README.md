@@ -41,6 +41,15 @@ One engine runs three rules. The live paper session and the backtest use the sam
 - `maxPositionUsd` caps the open position. New buys stop when the cap is reached.
 - Every fill pays `feeBps` plus `slippageBps`, one time per side.
 
+### Signal arbitration and inventory rules
+
+- Risk exits (take profit and stop loss) run before strategy entries and suppress all new strategy orders on the same tick.
+- At most one strategy order is accepted per market tick. A confirmed candle-momentum signal takes precedence over a grid signal; the grid can act on a later tick if its crossing condition is still valid.
+- A single price jump crossing several grid levels produces at most one grid order, at the first crossed level. The engine does not pyramid a burst of orders into a fast move.
+- Grid sells are limited to SOL accumulated by grid buys. They cannot liquidate SOL opened by candle momentum. A full-position risk or momentum exit clears the grid inventory attribution.
+- The stop-loss cooldown blocks entries through the complete final cooldown candle; the next candle is the first one eligible to open a new position.
+- Daily P&L is refreshed after each accepted mark and fill, and reaching the daily loss limit blocks new buys immediately while leaving protective sells available.
+
 ## Default settings
 
 | Setting | Value | Meaning |
