@@ -1,6 +1,8 @@
 export type Side = 'buy' | 'sell';
 
 export interface Config {
+  gridEnabled: boolean;
+  momentumEnabled: boolean;
   /** Candle length in seconds. The signal looks at one closed candle. */
   candleSec: number;
   /** Minimum move inside one candle that fires a trade, in basis points. */
