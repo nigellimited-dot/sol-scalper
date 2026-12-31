@@ -3,7 +3,13 @@ const USDC='EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v';
 export interface DexSolPrice { priceUsd:number; dexId:string; pairAddress:string; liquidityUsd:number; volume24hUsd:number; }
 /** Read-only SOL/USDC market mark from the most liquid indexed Solana DEX pool. No fallback. */
 export async function fetchDexSolPrice():Promise<DexSolPrice>{
- const response=await fetch(`https://api.dexscreener.com/latest/dex/tokens/${WSOL}`,{headers:{accept:'application/json'}});
+ let response:Response;
+ try {
+  response=await fetch(`https://api.dexscreener.com/latest/dex/tokens/${WSOL}`,{headers:{accept:'application/json'},signal:AbortSignal.timeout(8000)});
+ } catch(error) {
+  if(error instanceof Error&&error.name==='TimeoutError') throw new Error('DEX feed request timed out after 8 seconds');
+  throw error;
+ }
  if(!response.ok) throw new Error(`DEX feed returned HTTP ${response.status}`);
  const payload:unknown=await response.json(); const pairs=(payload as {pairs?:unknown}).pairs;
  if(!Array.isArray(pairs)) throw new Error('DEX feed returned no pair list');
