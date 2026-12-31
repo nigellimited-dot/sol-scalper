@@ -190,7 +190,16 @@ export class TradingEngine {
     this.prevPrice = price;
     this.lastTs = ts;
     this.feedStale = false;
-    this.cur = null;
+    // The first recovered mark is the opening observation for a fresh candle.
+    // Preserve it as the new candle's seed without carrying any pre-gap state.
+    this.cur = {
+      bucket: Math.floor(ts / (this.cfg.candleSec * 1000)),
+      ts,
+      open: price,
+      high: price,
+      low: price,
+      close: price,
+    };
     this.agree = 0;
     this.agreeSide = null;
     this.anchor = price;
