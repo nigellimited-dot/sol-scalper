@@ -38,7 +38,7 @@ try {
   await page.getByText('Available cash', { exact: true }).waitFor();
   await page.getByText('SOL holdings', { exact: true }).waitFor();
 
-  await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), { timeout: 30_000 });
+  await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), undefined, { timeout: 30_000 });
   if (!dexResponses.some((status) => status === 200)) {
     throw new Error(`Browser did not receive a successful DexScreener response: ${dexResponses.join(',')}`);
   }
@@ -55,13 +55,15 @@ try {
   await page.getByRole('button', { name: 'Pause', exact: true }).click();
   await page.getByRole('button', { name: 'Resume', exact: true }).waitFor();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
-  await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), { timeout: 30_000 });
+  await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), undefined, { timeout: 30_000 });
 
   const replay = async (minutes, label) => {
     const button = page.getByRole('button', { name: label, exact: true });
     await button.waitFor({ state: 'visible' });
     await button.click();
-    await page.getByText('Coverage / requested', { exact: true }).waitFor({ timeout: 45_000 });
+    await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ timeout: 5_000 });
+    await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ state: 'hidden', timeout: 60_000 });
+    await page.getByText('Coverage / requested', { exact: true }).waitFor({ timeout: 5_000 });
     const coverage = await page.locator('.bt-grid').last().innerText();
     const match = coverage.match(/Coverage \/ requested\s+(\d+) \/ (\d+) min/);
     const missingMatch = coverage.match(/Missing minute bars\s+(\d+)/);
