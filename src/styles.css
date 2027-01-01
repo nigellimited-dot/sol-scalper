@@ -487,3 +487,24 @@ input[type='range']::-moz-range-thumb {
 .strategy-toggle input{accent-color:#55c8d7;width:14px;height:14px;margin:0;}
 .strategy-toggle em{font-style:normal;color:var(--muted-2);font-size:10px;text-align:right;}
 @media(max-width:640px){.strategy-toggle{grid-template-columns:16px 1fr;}.strategy-toggle em{grid-column:2;text-align:left;}}
+
+
+/* ---------- local paper telemetry ---------- */
+.telemetry-panel { margin-top: 14px; }
+.telemetry-panel .panel-head > div { min-width: 0; }
+.telemetry-panel .panel-head p { margin: 5px 0 0; }
+.telemetry-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; margin-bottom: 10px; }
+.telemetry-stats > div { min-width: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); }
+.telemetry-stats span { display: block; color: var(--muted-2); font-size: 10px; letter-spacing: .08em; text-transform: uppercase; }
+.telemetry-stats strong { display: block; margin-top: 4px; font: 600 15px var(--mono); color: var(--text); }
+.telemetry-log { display: flex; flex-direction: column; gap: 3px; max-height: 240px; overflow: auto; }
+.telemetry-row { display: grid; grid-template-columns: 74px 132px minmax(0, 1fr); gap: 9px; align-items: baseline; padding: 6px 9px; border-radius: 6px; background: var(--panel-2); font: 11px var(--mono); }
+.telemetry-row time { color: var(--muted-2); }
+.telemetry-kind { color: #9eb4d4; }
+.telemetry-message { min-width: 0; color: #c3d1e2; overflow-wrap: anywhere; }
+.telemetry-note { margin: 10px 0 0; }
+@media (max-width: 640px) {
+  .telemetry-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .telemetry-row { grid-template-columns: 56px 1fr; gap: 5px 8px; }
+  .telemetry-message { grid-column: 2; }
+}
