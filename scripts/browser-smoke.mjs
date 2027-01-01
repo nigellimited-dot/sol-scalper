@@ -43,6 +43,22 @@ try {
     throw new Error(`Browser did not receive a successful DexScreener response: ${dexResponses.join(',')}`);
   }
 
+  await page.getByRole('heading', { name: 'Paper telemetry' }).waitFor();
+  await page.getByText('Events retained', { exact: true }).waitFor();
+  const exportButton = page.getByRole('button', { name: 'Export JSON', exact: true });
+  await exportButton.waitFor({ state: 'visible' });
+  await page.waitForFunction(() => {
+    const panel = [...document.querySelectorAll('.telemetry-panel')].at(-1);
+    return Number(panel?.querySelector('.telemetry-stats strong')?.textContent ?? 0) > 0;
+  }, undefined, { timeout: 10_000 });
+  const [telemetryDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    exportButton.click(),
+  ]);
+  if (!telemetryDownload.suggestedFilename().endsWith('.json')) {
+    throw new Error('Telemetry export did not produce a JSON download');
+  }
+
   const grid = page.locator('label.strategy-toggle').filter({ hasText: 'Grid strategy' }).locator('input');
   const momentum = page.locator('label.strategy-toggle').filter({ hasText: 'Candle momentum' }).locator('input');
   const gridInitial = await grid.isChecked();
