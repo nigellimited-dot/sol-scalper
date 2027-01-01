@@ -31,6 +31,7 @@ export default function App() {
   const busy = useRef(false);
   const feedGap = useRef(false);
   const lastQuoteTelemetryAt = useRef(0);
+  const lastTelemetryTradeId = useRef(0);
   const lastErrorTelemetry = useRef({ message: '', at: 0 });
   const dayBlockedRef = useRef(false);
   const engine = engineRef.current;
@@ -56,7 +57,6 @@ export default function App() {
         if (!alive) return;
         const now = Date.now();
         const latencyMs = Math.round(performance.now() - requestStarted);
-        const previousTrades = engineRef.current.trades.length;
         if (feedGap.current) {
           engineRef.current.rebase(now, quote.priceUsd);
           feedGap.current = false;
@@ -64,7 +64,8 @@ export default function App() {
           engineRef.current.onTick(now, quote.priceUsd);
         }
         const latestTrade = engineRef.current.trades[0];
-        if (engineRef.current.trades.length > previousTrades && latestTrade) {
+        if (latestTrade && latestTrade.id !== lastTelemetryTradeId.current) {
+          lastTelemetryTradeId.current = latestTrade.id;
           track('paper.fill', `${latestTrade.side.toUpperCase()} ${latestTrade.reason}`, {
             side: latestTrade.side,
             strategy: latestTrade.reason.startsWith('grid') ? 'grid' : 'momentum-or-risk',
@@ -94,6 +95,11 @@ export default function App() {
             liquidityUsd: quote.liquidityUsd,
             volume24hUsd: quote.volume24hUsd,
             latencyMs,
+            equityUsd: engineRef.current.equityUsd,
+            cashUsd: engineRef.current.cashUsd,
+            sol: engineRef.current.sol,
+            pnlUsd: engineRef.current.equityUsd - engineRef.current.startUsd,
+            maxDrawdownPct: engineRef.current.maxDdPct,
           });
           lastQuoteTelemetryAt.current = now;
         }
@@ -126,7 +132,15 @@ export default function App() {
 
   const changeConfig = (next: Config) => {
     const changed = (Object.keys(next) as Array<keyof Config>).filter((key) => next[key] !== cfg[key]);
-    if (changed.length > 0) track('strategy.config', 'Paper strategy settings changed.', { fields: changed.join(',') });
+    if (changed.length > 0) track('strategy.config', 'Paper strategy settings changed.', {
+      fields: changed.join(','),
+      gridEnabled: next.gridEnabled,
+      momentumEnabled: next.momentumEnabled,
+      candleSec: next.candleSec,
+      orderUsd: next.orderUsd,
+      maxPositionUsd: next.maxPositionUsd,
+      dailyLossLimitUsd: next.dailyLossLimitUsd,
+    });
     setCfg(next);
   };
 
@@ -142,6 +156,7 @@ export default function App() {
     setHistorical(null);
     setHistoricalError(null);
     dayBlockedRef.current = false;
+    lastTelemetryTradeId.current = 0;
     track('session.reset', 'Paper ledger reset to the configured starting balance.');
     bump();
   };
