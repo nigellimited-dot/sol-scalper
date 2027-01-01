@@ -105,7 +105,19 @@ try {
     throw new Error(`Expected successful GeckoTerminal requests for both replay windows; statuses: ${historicalResponses.join(',')}`);
   }
 
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(150);
+  const mobileLayout = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+    app: document.querySelector('.app')?.getBoundingClientRect().width ?? 0,
+  }));
+  if (mobileLayout.document > mobileLayout.viewport) {
+    throw new Error(`Mobile layout overflows horizontally: ${JSON.stringify(mobileLayout)}`);
+  }
+
   console.log(JSON.stringify({
+    mobileLayout,
     browserSmoke: 'passed',
     dexResponses,
     historicalResponses,
