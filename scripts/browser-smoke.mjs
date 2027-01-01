@@ -78,8 +78,8 @@ try {
     const coverageLabel = page.getByText('Coverage / requested', { exact: true });
     await coverageLabel.waitFor({ timeout: 5_000 });
     const coverage = await page.locator('.bt-grid').last().innerText();
-    const match = coverage.match(/Coverage \/ requested\\s+(\\d+) \/ (\\d+) min/);
-    const missingMatch = coverage.match(/Missing minute bars\\s+(\\d+)/);
+    const match = coverage.match(/Coverage \/ requested\s+(\d+) \/ (\d+) min/);
+    const missingMatch = coverage.match(/Missing minute bars\s+(\d+)/);
     if (!match || Number(match[2]) !== minutes || !missingMatch) {
       throw new Error(`${label}: historical replay did not render coverage diagnostics. Output: ${coverage}`);
     }
