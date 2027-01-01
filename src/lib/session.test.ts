@@ -60,6 +60,29 @@ describe('paper session persistence', () => {
     expect(loadPaperSession(storage)).toBeNull();
   });
 
+  it('rejects out-of-range settings and malformed candle state without rejecting realized losses', () => {
+    const storage = memoryStorage();
+    const engine = new TradingEngine(DEFAULT_CONFIG, 1000);
+    engine.start(1_000, 100);
+    expect(savePaperSession(engine, true, storage)).toBe(true);
+
+    const original = JSON.parse(storage.getItem('sol-scalper.paper-session.v1')!);
+    original.engine.venue.realizedUsd = -12.5;
+    storage.setItem('sol-scalper.paper-session.v1', JSON.stringify(original));
+    expect(loadPaperSession(storage)).not.toBeNull();
+
+    original.cfg.gridLevels = 1_000_000;
+    original.engine.cfg.gridLevels = 1_000_000;
+    storage.setItem('sol-scalper.paper-session.v1', JSON.stringify(original));
+    expect(loadPaperSession(storage)).toBeNull();
+
+    original.cfg = { ...DEFAULT_CONFIG };
+    original.engine.cfg = { ...DEFAULT_CONFIG };
+    original.engine.candles = [{ ts: 1_000, open: 100, high: 90, low: 80, close: 95 }];
+    storage.setItem('sol-scalper.paper-session.v1', JSON.stringify(original));
+    expect(loadPaperSession(storage)).toBeNull();
+  });
+
   it('clears only the paper session snapshot on explicit ledger reset', () => {
     const storage = memoryStorage();
     const engine = new TradingEngine(DEFAULT_CONFIG, 1000);
