@@ -29,26 +29,39 @@ function isConfig(value: unknown): value is Config {
   if (!booleans.every((key) => typeof value[key] === 'boolean')
     || !numbers.every((key) => finite(value[key]))) return false;
   const n = (key: string) => value[key] as number;
-  return (n('candleSec') === 30 || n('candleSec') === 60)
-    && n('confirmCandles') >= 1 && n('gridLevels') >= 1
-    && n('gridStepBps') > 0 && n('orderUsd') > 0 && n('maxPositionUsd') > 0
-    && n('feeBps') >= 0 && n('feeBps') < 10_000
-    && n('slippageBps') >= 0 && n('slippageBps') < 10_000
-    && n('cooldownCandles') >= 0 && n('dailyLossLimitUsd') >= 0 && n('staleFeedMs') >= 0;
+  const integers = ['confirmCandles', 'gridLevels', 'cooldownCandles'];
+  return integers.every((key) => Number.isSafeInteger(value[key]))
+    && (n('candleSec') === 30 || n('candleSec') === 60)
+    && n('moveBps') >= 5 && n('moveBps') <= 120
+    && n('confirmCandles') >= 1 && n('confirmCandles') <= 3
+    && n('gridLevels') >= 0 && n('gridLevels') <= 12
+    && n('gridStepBps') >= 10 && n('gridStepBps') <= 120
+    && n('orderUsd') >= 5 && n('orderUsd') <= 200
+    && n('maxPositionUsd') >= n('orderUsd') && n('maxPositionUsd') <= 1000
+    && n('takeProfitBps') >= 10 && n('takeProfitBps') <= 300
+    && n('stopLossBps') >= 20 && n('stopLossBps') <= 500
+    && n('feeBps') >= 0 && n('feeBps') <= 100
+    && n('slippageBps') >= 0 && n('slippageBps') <= 100
+    && n('cooldownCandles') >= 0 && n('cooldownCandles') <= 3
+    && n('dailyLossLimitUsd') >= 0 && n('dailyLossLimitUsd') <= 500
+    && n('staleFeedMs') >= 0 && n('staleFeedMs') <= 300_000;
 }
 function isCandle(value: unknown): value is Candle {
-  if (!isRecord(value) || !finite(value.ts) || !finite(value.open) || !finite(value.high)
+  if (!isRecord(value) || !nonNegative(value.ts) || !finite(value.open) || !finite(value.high)
     || !finite(value.low) || !finite(value.close)) return false;
+  if (value.bucket !== undefined && (!Number.isSafeInteger(value.bucket) || (value.bucket as number) < 0)) return false;
   const open = value.open as number, high = value.high as number;
   const low = value.low as number, close = value.close as number;
-  return open > 0 && high > 0 && low > 0 && close > 0 && high >= low;
+  return open > 0 && high >= Math.max(open, close) && low > 0
+    && low <= Math.min(open, close) && close > 0;
 }
 function isTrade(value: unknown): value is Trade {
-  if (!isRecord(value) || !Number.isSafeInteger(value.id) || !finite(value.ts)
+  if (!isRecord(value) || !Number.isSafeInteger(value.id) || !nonNegative(value.ts)
     || (value.side !== 'buy' && value.side !== 'sell') || !finite(value.price)
-    || !nonNegative(value.sol) || !nonNegative(value.usd) || !nonNegative(value.feeUsd)
+    || !finite(value.sol) || !finite(value.usd) || !nonNegative(value.feeUsd)
     || typeof value.reason !== 'string' || (value.pnlUsd !== undefined && !finite(value.pnlUsd))) return false;
-  return (value.id as number) > 0 && (value.price as number) > 0;
+  return (value.id as number) > 0 && (value.price as number) > 0
+    && (value.sol as number) > 0 && (value.usd as number) > 0;
 }
 function isGridLine(value: unknown): value is GridLine {
   return isRecord(value) && finite(value.price) && (value.price as number) > 0
@@ -60,6 +73,13 @@ function validEngineState(value: unknown, cfg: Config, startUsd: number): value 
     'lastTs', 'anchor', 'cooldownLeft', 'dayStartKey', 'dayStartEquity', 'dayPnlUsd',
     'agree', 'gridLotsSol', 'gridLotsCostUsd'];
   if (!numeric.every((key) => finite(value[key]))) return false;
+  if (!nonNegative(value.lastPrice) || !nonNegative(value.prevPrice) || !nonNegative(value.maxDdPct)
+    || !nonNegative(value.peakEquity) || value.peakEquity === 0 || !nonNegative(value.lastTs)
+    || !nonNegative(value.anchor) || !Number.isSafeInteger(value.cooldownLeft)
+    || (value.cooldownLeft as number) < 0 || !Number.isSafeInteger(value.dayStartKey)
+    || (value.dayStartKey as number) < 0 || !nonNegative(value.dayStartEquity)
+    || !Number.isSafeInteger(value.agree) || (value.agree as number) < 0
+    || !nonNegative(value.gridLotsSol) || !nonNegative(value.gridLotsCostUsd)) return false;
   if (!['feedStale', 'dayBlocked'].every((key) => typeof value[key] === 'boolean')) return false;
   if (!(value.agreeSide === null || value.agreeSide === 'buy' || value.agreeSide === 'sell')) return false;
   if (!(value.cur === null || isCandle(value.cur))) return false;
@@ -70,9 +90,13 @@ function validEngineState(value: unknown, cfg: Config, startUsd: number): value 
     'losses', 'gridTrades', 'scalpTrades', 'mark', 'nextId'];
   if (!venueNumbers.every((key) => finite(venue[key]))) return false;
   if (!nonNegative(venue.cashUsd) || !nonNegative(venue.sol) || !nonNegative(venue.avgCostUsd)
-    || !nonNegative(venue.feesUsd) || !Number.isSafeInteger(venue.nextId) || (venue.nextId as number) < 1
+    || !nonNegative(venue.feesUsd) || !nonNegative(venue.realizedUsd) || !nonNegative(venue.mark)
+    || !Number.isSafeInteger(venue.nextId) || (venue.nextId as number) < 1
     || !['wins', 'losses', 'gridTrades', 'scalpTrades'].every((key) => Number.isSafeInteger(venue[key]) && (venue[key] as number) >= 0)) return false;
   if (!Array.isArray(venue.trades) || venue.trades.length > 400 || !venue.trades.every(isTrade)) return false;
+  const tradeIds = venue.trades.map((trade) => (trade as Trade).id);
+  if (new Set(tradeIds).size !== tradeIds.length
+    || tradeIds.some((tradeId) => tradeId >= (venue.nextId as number))) return false;
   if (!finite(venue.startUsd) || venue.startUsd !== startUsd || startUsd <= 0) return false;
   if ((value.gridLotsSol as number) < 0 || (value.gridLotsCostUsd as number) < 0
     || (value.gridLotsSol as number) > (venue.sol as number) + 1e-7) return false;
