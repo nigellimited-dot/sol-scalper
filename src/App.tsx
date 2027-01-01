@@ -47,7 +47,7 @@ export default function App() {
     engine.setConfig(cfg);
     savePaperSession(engine, running);
     bump();
-  }, [cfg, engine, running];
+  }, [cfg, engine, running]);
 
   useEffect(() => {
     if (!running) return;
