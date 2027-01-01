@@ -435,7 +435,7 @@ input[type='range']::-moz-range-thumb {
 .bad { color: var(--bad); }
 
 /* ---------- backtest ---------- */
-.bt-actions { display: flex; gap: 8px; }
+.bt-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 .bt-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 8px; }
 .bt-grid > div {
   background: var(--panel-2);
@@ -477,6 +477,9 @@ input[type='range']::-moz-range-thumb {
   .log-row { grid-template-columns: 58px 44px 60px 1fr; }
   .log-row .usd { display: none; }
   .top-actions { width: 100%; }
+  .panel-head { align-items: flex-start; flex-wrap: wrap; }
+  .bt-actions { width: 100%; }
+  .bt-actions .btn { flex: 1 1 132px; }
 }
 
 /* ---------- independent strategy controls ---------- */
