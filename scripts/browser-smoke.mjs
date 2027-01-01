@@ -75,11 +75,16 @@ try {
     await button.click();
     await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ timeout: 5_000 });
     await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ state: 'hidden', timeout: 60_000 });
-    const coverageLabel = page.getByText('Coverage / requested', { exact: true });
-    await coverageLabel.waitFor({ timeout: 5_000 });
-    const coverage = await page.locator('.bt-grid').last().innerText();
-    const match = coverage.match(/Coverage \/ requested\s+(\d+) \/ (\d+) min/);
-    const missingMatch = coverage.match(/Missing minute bars\s+(\d+)/);
+    const diagnostics = page.locator('.bt-grid').last();
+    await diagnostics.waitFor({ state: 'visible', timeout: 5_000 });
+    await page.waitForFunction(() => {
+      const grids = [...document.querySelectorAll('.bt-grid')];
+      const text = grids.at(-1)?.innerText?.toLowerCase() ?? '';
+      return text.includes('coverage / requested') && text.includes('missing minute bars');
+    }, undefined, { timeout: 5_000 });
+    const coverage = await diagnostics.innerText();
+    const match = coverage.match(/coverage\\s*\\/\\s*requested\\s+(\\d+)\\s*\\/\\s*(\\d+)\\s*min/i);
+    const missingMatch = coverage.match(/missing minute bars\\s+(\\d+)/i);
     if (!match || Number(match[2]) !== minutes || !missingMatch) {
       throw new Error(`${label}: historical replay did not render coverage diagnostics. Output: ${coverage}`);
     }
