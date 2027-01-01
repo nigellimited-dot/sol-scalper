@@ -87,6 +87,19 @@ export default function App() {
           });
         }
         dayBlockedRef.current = blocked;
+        track('feed.tick', 'SOL/USDC DEX quote tick captured.', {
+          dexId: quote.dexId,
+          poolAddress: quote.pairAddress,
+          priceUsd: quote.priceUsd,
+          liquidityUsd: quote.liquidityUsd,
+          volume24hUsd: quote.volume24hUsd,
+          latencyMs,
+          equityUsd: engineRef.current.equityUsd,
+          cashUsd: engineRef.current.cashUsd,
+          sol: engineRef.current.sol,
+          pnlUsd: engineRef.current.equityUsd - engineRef.current.startUsd,
+          maxDrawdownPct: engineRef.current.maxDdPct,
+        });
         if (now - lastQuoteTelemetryAt.current >= 30_000) {
           track('feed.quote', 'SOL/USDC DEX quote received.', {
             dexId: quote.dexId,

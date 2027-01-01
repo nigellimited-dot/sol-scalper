@@ -25,7 +25,7 @@ export function TelemetryPanel({ events }: { events: TelemetryEvent[] }) {
       <div className="panel-head">
         <div>
           <h2>Paper telemetry</h2>
-          <p className="muted small">Local browser event log · last {events.length} of 500 events · no remote upload</p>
+          <p className="muted small">Local browser event log · last {events.length} of 5,000 events · no remote upload</p>
         </div>
         <button className="btn ghost" disabled={events.length === 0} onClick={() => exportTelemetry(events)}>
           Export JSON
