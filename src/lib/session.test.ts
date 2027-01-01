@@ -17,7 +17,7 @@ function memoryStorage(): Storage {
 describe('paper session persistence', () => {
   it('restores balances, strategy inventory, trade history, marks and configuration', () => {
     const storage = memoryStorage();
-    const cfg = { ...DEFAULT_CONFIG, momentumEnabled: false, takeProfitBps: 10_000, stopLossBps: 10_000 };
+    const cfg = { ...DEFAULT_CONFIG, momentumEnabled: false, takeProfitBps: 300, stopLossBps: 500 };
     const engine = new TradingEngine(cfg, 1000);
     engine.start(1_000, 100);
     engine.onTick(2_000, 99.4);
@@ -28,8 +28,8 @@ describe('paper session persistence', () => {
     expect(restored).not.toBeNull();
     expect(restored?.running).toBe(false);
     expect(restored?.cfg).toEqual(cfg);
-    expect(restored?.cfg.takeProfitBps).toBe(10_000);
-    expect(restored?.cfg.stopLossBps).toBe(10_000);
+    expect(restored?.cfg.takeProfitBps).toBe(300);
+    expect(restored?.cfg.stopLossBps).toBe(500);
     expect(restored?.engine.cashUsd).toBeCloseTo(engine.cashUsd, 10);
     expect(restored?.engine.sol).toBeCloseTo(engine.sol, 10);
     expect(restored?.engine.trades).toEqual(engine.trades);
