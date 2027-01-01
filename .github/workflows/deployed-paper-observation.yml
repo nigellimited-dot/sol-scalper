@@ -1,0 +1,46 @@
+name: Deployed paper observation
+
+on:
+  workflow_dispatch:
+    inputs:
+      observation_minutes:
+        description: "Observe the deployed paper dashboard (5–30 minutes)"
+        required: true
+        default: "15"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deployed-paper-observation
+  cancel-in-progress: false
+
+jobs:
+  observe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install browser runner
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Observe published paper dashboard
+        env:
+          OBSERVATION_URL: https://nigellimited-dot.github.io/sol-scalper/
+          OBSERVATION_MINUTES: ${{ inputs.observation_minutes }}
+        run: node scripts/deployed-paper-observation.mjs
+      - name: Upload observation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: deployed-paper-observation
+          path: deployed-paper-observation.json
+          if-no-files-found: warn
+          retention-days: 14
