@@ -65,6 +65,8 @@ export function BacktestPanel({ cfg, result, onRun, historicalResult, historical
           <div><span>Final equity</span><strong>${historicalResult.stats.equityUsd.toFixed(2)}</strong></div>
           <div><span>Return</span><strong className={historicalResult.stats.pnlPct >= 0 ? 'good' : 'bad'}>{historicalResult.stats.pnlPct >= 0 ? '+' : ''}{historicalResult.stats.pnlPct.toFixed(2)}%</strong></div>
           <div><span>Completed bars</span><strong>{historicalResult.bars}</strong></div>
+          <div><span>Coverage / requested</span><strong>{historicalResult.coverageMinutes} / {historicalResult.requestedMinutes} min</strong></div>
+          <div><span>Missing minute bars</span><strong className={historicalResult.missingIntervals > 0 ? 'bad' : ''}>{historicalResult.missingIntervals}</strong></div>
           <div><span>Fills</span><strong>{historicalResult.stats.trades}</strong></div>
           <div><span>Max drawdown</span><strong className={historicalResult.stats.maxDdPct > 10 ? 'bad' : ''}>{historicalResult.stats.maxDdPct.toFixed(2)}%</strong></div>
           <div><span>Fees paid</span><strong>${historicalResult.stats.feesUsd.toFixed(2)}</strong></div>
