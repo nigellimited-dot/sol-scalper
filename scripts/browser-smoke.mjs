@@ -83,8 +83,8 @@ try {
       return text.includes('coverage / requested') && text.includes('missing minute bars');
     }, undefined, { timeout: 5_000 });
     const coverage = await diagnostics.innerText();
-    const match = coverage.match(/coverage\\s*\\/\\s*requested\\s+(\\d+)\\s*\\/\\s*(\\d+)\\s*min/i);
-    const missingMatch = coverage.match(/missing minute bars\\s+(\\d+)/i);
+    const match = coverage.match(new RegExp('coverage\\\\s*/\\\\s*requested\\\\s+(\\\\d+)\\\\s*/\\\\s*(\\\\d+)\\\\s*min', 'i'));
+    const missingMatch = coverage.match(new RegExp('missing minute bars\\\\s+(\\\\d+)', 'i'));
     if (!match || Number(match[2]) !== minutes || !missingMatch) {
       throw new Error(`${label}: historical replay did not render coverage diagnostics. Output: ${coverage}`);
     }
