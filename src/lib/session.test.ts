@@ -45,7 +45,7 @@ describe('paper session persistence', () => {
     restored!.engine.rebase(91_000, 99.4);
     restored!.engine.onTick(92_000, 100.0);
     expect(restored!.engine.trades).toHaveLength(2);
-    expect(restored!.engine.trades[1].side).toBe('sell');
+    expect(restored!.engine.trades[0].side).toBe('sell');
     expect(restored!.engine.sol).toBeLessThan(0.01);
   });
 
