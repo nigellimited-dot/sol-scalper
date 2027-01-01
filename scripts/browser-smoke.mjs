@@ -73,6 +73,42 @@ try {
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), undefined, { timeout: 30_000 });
 
+  // Verify the real dashboard restores strategy settings and the paper ledger
+  // after a full browser reload, then rebases on a fresh DEX mark.
+  const beforeReload = await page.evaluate(() => {
+    const raw = localStorage.getItem('sol-scalper.paper-session.v1');
+    if (!raw) return null;
+    const session = JSON.parse(raw);
+    return {
+      gridEnabled: session.cfg.gridEnabled,
+      momentumEnabled: session.cfg.momentumEnabled,
+      cashUsd: session.engine.venue.cashUsd,
+      sol: session.engine.venue.sol,
+      tradeCount: session.engine.venue.trades.length,
+    };
+  });
+  if (!beforeReload) throw new Error('Paper session snapshot was not written to local storage');
+  await page.reload({ waitUntil: 'networkidle', timeout: 30_000 });
+  await page.getByRole('heading', { name: 'SOL Scalper' }).waitFor();
+  await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), undefined, { timeout: 30_000 });
+  const restoredToggles = await Promise.all([grid.isChecked(), momentum.isChecked()]);
+  if (restoredToggles[0] !== beforeReload.gridEnabled || restoredToggles[1] !== beforeReload.momentumEnabled) {
+    throw new Error('Strategy settings did not survive a browser reload');
+  }
+  const afterReload = await page.evaluate(() => {
+    const session = JSON.parse(localStorage.getItem('sol-scalper.paper-session.v1') ?? 'null');
+    return session ? {
+      cashUsd: session.engine.venue.cashUsd,
+      sol: session.engine.venue.sol,
+      tradeCount: session.engine.venue.trades.length,
+    } : null;
+  });
+  if (!afterReload || Math.abs(afterReload.cashUsd - beforeReload.cashUsd) > 1e-8
+    || Math.abs(afterReload.sol - beforeReload.sol) > 1e-8
+    || afterReload.tradeCount !== beforeReload.tradeCount) {
+    throw new Error(`Paper ledger changed across reload: before=${JSON.stringify(beforeReload)} after=${JSON.stringify(afterReload)}`);
+  }
+
   // Historical replay intentionally requires 1-minute candles. The default
   // live strategy uses 30-second candles, so select the supported interval
   // through the real UI before asserting replay readiness.
