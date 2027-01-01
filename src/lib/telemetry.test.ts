@@ -23,6 +23,6 @@ describe('local telemetry retention', () => {
     const result = appendTelemetry(history, event('newest'));
     expect(result).toHaveLength(5_000);
     expect(result[0].id).toBe('2');
-    expect(result.at(-1)?.id).toBe('newest');
+    expect(result[result.length - 1]?.id).toBe('newest');
   });
 });
