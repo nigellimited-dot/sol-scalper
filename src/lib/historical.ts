@@ -24,7 +24,7 @@ export interface HistoricalBacktestResult {
   poolAddress: string;
   source: 'GeckoTerminal';
   resolutionSeconds: 60;
-  executionModel: 'close-only';
+  executionModel: 'open-close-only';
 }
 
 /** Fetch completed one-minute SOL-denominated pool candles from GeckoTerminal. */
@@ -93,8 +93,9 @@ export async function fetchHistoricalCandles(
 }
 
 /**
- * Replays one-minute candles at their open and close only. Signals are executed
- * at the next minute's open; intraminute highs/lows are deliberately not guessed.
+ * Replays only the observed open and close of each completed minute. The paper
+ * engine processes both observations in sequence and fills at the observation
+ * that triggers an order. Intraminute highs/lows are never used or inferred.
  */
 export function runHistoricalBacktest(cfg: Config, candles: HistoricalCandle[], poolAddress: string): HistoricalBacktestResult {
   if (cfg.candleSec !== 60) {
@@ -121,7 +122,7 @@ export function runHistoricalBacktest(cfg: Config, candles: HistoricalCandle[], 
       }
     }
     // The first bar after a gap establishes a fresh reference only; it cannot
-    // trigger a strategy order. Resume replay with the following complete bar.
+    // trigger a strategy order. Resume with the next observed close.
     if (!reanchoredAfterGap) engine.onTick(candle.timestamp * 1000 + 59_000, candle.close);
   }
 
@@ -134,6 +135,6 @@ export function runHistoricalBacktest(cfg: Config, candles: HistoricalCandle[], 
     poolAddress,
     source: 'GeckoTerminal',
     resolutionSeconds: 60,
-    executionModel: 'close-only',
+    executionModel: 'open-close-only',
   };
 }
