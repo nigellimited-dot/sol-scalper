@@ -4,6 +4,7 @@ import { fetchDexSolPrice, type DexSolPrice } from './lib/feed';
 import { runBacktest, type BacktestResult } from './lib/backtest';
 import { fetchHistoricalCandles, runHistoricalBacktest, type HistoricalBacktestResult } from './lib/historical';
 import { readTelemetry, recordTelemetry, type TelemetryKind, type TelemetryEvent } from './lib/telemetry';
+import { loadPaperSession, savePaperSession, clearPaperSession } from './lib/session';
 import type { Config } from './lib/types';
 import { Chart } from './components/Chart';
 import { ConfigPanel } from './components/ConfigPanel';
@@ -16,8 +17,9 @@ import { TelemetryPanel } from './components/TelemetryPanel';
 type FeedHealth = 'connecting' | 'healthy' | 'error';
 
 export default function App() {
-  const [cfg, setCfg] = useState<Config>(DEFAULT_CONFIG);
-  const [running, setRunning] = useState(true);
+  const [initialSession] = useState(() => loadPaperSession());
+  const [cfg, setCfg] = useState<Config>(() => initialSession?.cfg ?? DEFAULT_CONFIG);
+  const [running, setRunning] = useState(() => initialSession?.running ?? true);
   const [health, setHealth] = useState<FeedHealth>('connecting');
   const [note, setNote] = useState('Connecting to Solana DEX pools…');
   const [market, setMarket] = useState<DexSolPrice | null>(null);
@@ -27,9 +29,10 @@ export default function App() {
   const [historicalError, setHistoricalError] = useState<string | null>(null);
   const [historicalLoading, setHistoricalLoading] = useState(false);
   const [telemetryEvents, setTelemetryEvents] = useState<TelemetryEvent[]>(readTelemetry);
-  const engineRef = useRef(new TradingEngine(DEFAULT_CONFIG));
+  const engineRef = useRef(initialSession?.engine ?? new TradingEngine(cfg));
   const busy = useRef(false);
-  const feedGap = useRef(false);
+  // A restored session must rebase on its first fresh quote; never trade across an unseen page-offline gap.
+  const feedGap = useRef(Boolean(initialSession));
   const lastQuoteTelemetryAt = useRef(0);
   const lastTelemetryTradeId = useRef(0);
   const lastErrorTelemetry = useRef({ message: '', at: 0 });
@@ -42,8 +45,9 @@ export default function App() {
 
   useEffect(() => {
     engine.setConfig(cfg);
+    savePaperSession(engine, running);
     bump();
-  }, [cfg, engine]);
+  }, [cfg, engine, running];
 
   useEffect(() => {
     if (!running) return;
@@ -116,6 +120,7 @@ export default function App() {
           });
           lastQuoteTelemetryAt.current = now;
         }
+        savePaperSession(engineRef.current, running);
         setMarket(quote);
         setHealth('healthy');
         setNote(`Solana DEX · ${quote.dexId} · SOL/USDC`);
@@ -160,11 +165,14 @@ export default function App() {
   const toggleRunning = () => {
     const next = !running;
     setRunning(next);
+    savePaperSession(engineRef.current, next);
     track(next ? 'session.resume' : 'session.pause', next ? 'Paper market polling resumed.' : 'Paper market polling paused.');
   };
 
   const reset = () => {
     engineRef.current = new TradingEngine(cfg);
+    clearPaperSession();
+    feedGap.current = true;
     setBacktest(null);
     setHistorical(null);
     setHistoricalError(null);
