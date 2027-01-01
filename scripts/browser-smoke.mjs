@@ -124,31 +124,55 @@ try {
 
   const replay = async (minutes, label) => {
     const button = page.getByRole('button', { name: label, exact: true });
-    await button.click();
-    await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ timeout: 5_000 });
-    await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ state: 'hidden', timeout: 60_000 });
-    const diagnostics = page.locator('.bt-grid').last();
-    await diagnostics.waitFor({ state: 'visible', timeout: 5_000 });
-    await page.waitForFunction(() => {
-      const grids = [...document.querySelectorAll('.bt-grid')];
-      const text = grids.at(-1)?.innerText?.toLowerCase() ?? '';
-      return text.includes('coverage / requested') && text.includes('missing minute bars');
-    }, undefined, { timeout: 5_000 });
-    const coverage = await diagnostics.innerText();
-    const match = coverage.match(/coverage\s*\/\s*requested\s+(\d+)\s*\/\s*(\d+)\s*min/i);
-    const missingMatch = coverage.match(/missing minute bars\s+(\d+)/i);
-    if (!match || Number(match[2]) !== minutes || !missingMatch) {
-      throw new Error(`${label}: historical replay did not render coverage diagnostics. Output: ${coverage}`);
+    let lastFailure = 'Historical replay did not produce diagnostics';
+
+    // GeckoTerminal can briefly rate-limit or fail a request. Retry one
+    // transient upstream failure, but never turn missing/invalid data into a pass.
+    for (let attempt = 1; attempt <= 2; attempt += 1) {
+      await button.click();
+      await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ timeout: 5_000 });
+      await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ state: 'hidden', timeout: 60_000 });
+
+      const errorPanel = page.locator('p.bad').filter({ hasText: /Historical|OHLCV|DEX API|pool|candles|timed out/i }).last();
+      if (await errorPanel.count()) {
+        lastFailure = (await errorPanel.innerText()).trim();
+        if (attempt < 2 && /HTTP (429|5\d\d)|timed out|fetch failed|network/i.test(lastFailure)) {
+          await wait(3_000);
+          continue;
+        }
+        throw new Error(`${label}: historical replay failed: ${lastFailure}`);
+      }
+
+      const diagnostics = page.locator('.bt-grid').last();
+      try {
+        await diagnostics.waitFor({ state: 'visible', timeout: 5_000 });
+        await page.waitForFunction(() => {
+          const grids = [...document.querySelectorAll('.bt-grid')];
+          const text = grids.at(-1)?.innerText?.toLowerCase() ?? '';
+          return text.includes('coverage / requested') && text.includes('missing minute bars');
+        }, undefined, { timeout: 5_000 });
+      } catch {
+        const visibleText = (await page.locator('.wide').innerText().catch(() => '')).slice(-1200);
+        throw new Error(`${label}: replay finished without coverage diagnostics. Panel: ${visibleText}`);
+      }
+
+      const coverage = await diagnostics.innerText();
+      const match = coverage.match(/coverage\s*\/\s*requested\s+(\d+)\s*\/\s*(\d+)\s*min/i);
+      const missingMatch = coverage.match(/missing minute bars\s+(\d+)/i);
+      if (!match || Number(match[2]) !== minutes || !missingMatch) {
+        throw new Error(`${label}: historical replay did not render valid coverage diagnostics. Output: ${coverage}`);
+      }
+      const actual = Number(match[1]);
+      const missing = Number(missingMatch[1]);
+      console.log(JSON.stringify({ replay: label, attempt, coverageMinutes: actual, requestedMinutes: minutes, missingIntervals: missing, output: coverage }));
+      // GeckoTerminal's inclusive minute boundary can make elapsed coverage
+      // one minute longer than the requested lookback. Allow only that boundary.
+      if (actual < Math.floor(minutes * 0.95) || actual > minutes + 1 || missing > Math.ceil(minutes * 0.05)) {
+        throw new Error(`${label}: invalid historical coverage (${actual}/${minutes}, ${missing} missing bars)`);
+      }
+      return;
     }
-    const actual = Number(match[1]);
-    const missing = Number(missingMatch[1]);
-    console.log(JSON.stringify({ replay: label, coverageMinutes: actual, requestedMinutes: minutes, missingIntervals: missing, output: coverage }));
-    // GeckoTerminal's inclusive minute boundary can make the elapsed coverage
-    // span one minute longer than the requested lookback. Allow only that
-    // single boundary minute; missing bars remain subject to the 5% limit.
-    if (actual < Math.floor(minutes * 0.95) || actual > minutes + 1 || missing > Math.ceil(minutes * 0.05)) {
-      throw new Error(`${label}: invalid historical coverage (${actual}/${minutes}, ${missing} missing bars)`);
-    }
+    throw new Error(`${label}: replay failed after retry: ${lastFailure}`);
   };
 
   await replay(120, 'Run 2h DEX replay');
