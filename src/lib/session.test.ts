@@ -17,7 +17,7 @@ function memoryStorage(): Storage {
 describe('paper session persistence', () => {
   it('restores balances, strategy inventory, trade history, marks and configuration', () => {
     const storage = memoryStorage();
-    const cfg = { ...DEFAULT_CONFIG, momentumEnabled: false };
+    const cfg = { ...DEFAULT_CONFIG, momentumEnabled: false, takeProfitBps: 10_000, stopLossBps: 10_000 };
     const engine = new TradingEngine(cfg, 1000);
     engine.start(1_000, 100);
     engine.onTick(2_000, 99.4);
@@ -40,6 +40,13 @@ describe('paper session persistence', () => {
     expect(restored!.engine.trades).toHaveLength(before);
     expect(restored!.engine.sol).toBeCloseTo(engine.sol, 10);
     expect(restored!.engine.lastPrice).toBe(80);
+
+    // The grid-owned lot and its cost basis also survive the reload.
+    restored!.engine.rebase(91_000, 99.4);
+    restored!.engine.onTick(92_000, 100.0);
+    expect(restored!.engine.trades).toHaveLength(2);
+    expect(restored!.engine.trades[1].side).toBe('sell');
+    expect(restored!.engine.sol).toBeLessThan(0.01);
   });
 
   it('rejects corrupt, unsupported and internally inconsistent snapshots', () => {
