@@ -73,6 +73,9 @@ describe('historical DEX replay', () => {
     expect(result.executionModel).toBe('open-close-only');
     expect(result.resolutionSeconds).toBe(60);
     expect(result.bars).toBe(40);
+    expect(result.requestedMinutes).toBe(40);
+    expect(result.coverageMinutes).toBe(40);
+    expect(result.missingIntervals).toBe(0);
     expect(result.stats.equityUsd).toBeGreaterThan(0);
   });
 
@@ -109,5 +112,7 @@ describe('historical DEX replay', () => {
     // The recovered open seeds a fresh candle; only its own open-to-close move may signal.
     expect(result.stats.scalpTrades).toBe(1);
     expect(result.stats.trades).toBe(1);
+    expect(result.missingIntervals).toBe(2);
+    expect(result.coverageMinutes).toBe(36);
   });
 });
