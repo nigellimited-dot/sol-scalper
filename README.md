@@ -78,7 +78,7 @@ Start balance is 1000 USD. The bot holds USDC and SOL.
 - `src/lib/historical.ts` — public GeckoTerminal one-minute OHLCV fetch and close-only replay for the selected SOL/USDC pool.
 - `src/App.tsx` — the dashboard: chart, settings, grid ladder, fills, backtest.
 - `src/components/*` — chart, settings, stats, ladder, trade log, backtest and telemetry panels.
-- `src/lib/telemetry.ts` — bounded local-browser telemetry event store (last 500 events).
+- `src/lib/telemetry.ts` — bounded local-browser telemetry event store (last 5,000 events), including every successful live quote tick for tick-level paper analysis.
 
 ## Historical DEX replay
 
