@@ -38,8 +38,8 @@ function isConfig(value: unknown): value is Config {
     && n('gridStepBps') >= 10 && n('gridStepBps') <= 120
     && n('orderUsd') >= 5 && n('orderUsd') <= 200
     && n('maxPositionUsd') >= 10 && n('maxPositionUsd') <= 1000
-    && n('takeProfitBps') >= 10 && n('takeProfitBps') <= 300
-    && n('stopLossBps') >= 20 && n('stopLossBps') <= 500
+    && n('takeProfitBps') >= 10 && n('takeProfitBps') <= 10_000
+    && n('stopLossBps') >= 20 && n('stopLossBps') <= 10_000
     && n('feeBps') >= 0 && n('feeBps') <= 100
     && n('slippageBps') >= 0 && n('slippageBps') <= 100
     && n('cooldownCandles') >= 0 && n('cooldownCandles') <= 3
