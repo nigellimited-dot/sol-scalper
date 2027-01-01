@@ -172,6 +172,7 @@ export default function App() {
   const reset = () => {
     engineRef.current = new TradingEngine(cfg);
     clearPaperSession();
+    savePaperSession(engineRef.current, running);
     feedGap.current = true;
     setBacktest(null);
     setHistorical(null);
