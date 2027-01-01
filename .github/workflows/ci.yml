@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  build-and-browser-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -22,7 +22,13 @@ jobs:
         run: npm ci
       - name: Dependency audit
         run: npm audit --audit-level=high
-      - name: Test
+      - name: Unit tests
         run: npm test
       - name: Typecheck and build
         run: npm run build
+      - name: Install browser test runner
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser, live DEX feed and historical replay smoke tests
+        run: node scripts/browser-smoke.mjs
