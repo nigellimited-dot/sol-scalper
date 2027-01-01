@@ -28,6 +28,8 @@ describe('paper session persistence', () => {
     expect(restored).not.toBeNull();
     expect(restored?.running).toBe(false);
     expect(restored?.cfg).toEqual(cfg);
+    expect(restored?.cfg.takeProfitBps).toBe(10_000);
+    expect(restored?.cfg.stopLossBps).toBe(10_000);
     expect(restored?.engine.cashUsd).toBeCloseTo(engine.cashUsd, 10);
     expect(restored?.engine.sol).toBeCloseTo(engine.sol, 10);
     expect(restored?.engine.trades).toEqual(engine.trades);
