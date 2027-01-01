@@ -83,16 +83,19 @@ try {
       return text.includes('coverage / requested') && text.includes('missing minute bars');
     }, undefined, { timeout: 5_000 });
     const coverage = await diagnostics.innerText();
-    const match = coverage.match(new RegExp('coverage\\\\s*/\\\\s*requested\\\\s+(\\\\d+)\\\\s*/\\\\s*(\\\\d+)\\\\s*min', 'i'));
-    const missingMatch = coverage.match(new RegExp('missing minute bars\\\\s+(\\\\d+)', 'i'));
+    const match = coverage.match(/coverage\s*\/\s*requested\s+(\d+)\s*\/\s*(\d+)\s*min/i);
+    const missingMatch = coverage.match(/missing minute bars\s+(\d+)/i);
     if (!match || Number(match[2]) !== minutes || !missingMatch) {
       throw new Error(`${label}: historical replay did not render coverage diagnostics. Output: ${coverage}`);
     }
     const actual = Number(match[1]);
     const missing = Number(missingMatch[1]);
     console.log(JSON.stringify({ replay: label, coverageMinutes: actual, requestedMinutes: minutes, missingIntervals: missing, output: coverage }));
-    if (actual < Math.floor(minutes * 0.95) || missing > Math.ceil(minutes * 0.05)) {
-      throw new Error(`${label}: insufficient historical coverage (${actual}/${minutes}, ${missing} missing bars)`);
+    // GeckoTerminal's inclusive minute boundary can make the elapsed coverage
+    // span one minute longer than the requested lookback. Allow only that
+    // single boundary minute; missing bars remain subject to the 5% limit.
+    if (actual < Math.floor(minutes * 0.95) || actual > minutes + 1 || missing > Math.ceil(minutes * 0.05)) {
+      throw new Error(`${label}: invalid historical coverage (${actual}/${minutes}, ${missing} missing bars)`);
     }
   };
 
