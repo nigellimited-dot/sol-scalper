@@ -42,7 +42,7 @@ try {
       };
     });
     const relevant = snapshot.events.filter((event) =>
-      event && ['feed.quote', 'feed.error', 'paper.fill', 'risk.trigger', 'risk.daily-limit'].includes(event.kind));
+      event && ['feed.tick', 'feed.quote', 'feed.error', 'paper.fill', 'risk.trigger', 'risk.daily-limit'].includes(event.kind));
     samples.push({
       capturedAt: snapshot.capturedAt,
       status: snapshot.status,
@@ -56,12 +56,15 @@ try {
     try { return JSON.parse(localStorage.getItem('sol-scalper.telemetry.v1') || '[]'); }
     catch { return []; }
   });
+  const ticks = finalEvents.filter((event) => event?.kind === 'feed.tick');
   const quotes = finalEvents.filter((event) => event?.kind === 'feed.quote');
   const errors = finalEvents.filter((event) => event?.kind === 'feed.error');
   const fills = finalEvents.filter((event) => event?.kind === 'paper.fill');
-  const latencies = quotes.map((event) => Number(event.metadata?.latencyMs)).filter(Number.isFinite);
+  const latencies = ticks.map((event) => Number(event.metadata?.latencyMs)).filter(Number.isFinite);
   const quoteTimes = quotes.map((event) => Date.parse(event.at)).filter(Number.isFinite).sort((a, b) => a - b);
+  const tickTimes = ticks.map((event) => Date.parse(event.at)).filter(Number.isFinite).sort((a, b) => a - b);
   const gapsSeconds = quoteTimes.slice(1).map((time, index) => (time - quoteTimes[index]) / 1000);
+  const tickGapsSeconds = tickTimes.slice(1).map((time, index) => (time - tickTimes[index]) / 1000);
   const latestQuote = quotes.at(-1);
   const result = {
     startedAt,
@@ -75,6 +78,8 @@ try {
     failedDexResponses: dexResponses.filter((item) => item.status >= 400).length,
     telemetry: {
       quoteSamples: quotes.length,
+      tickSamples: ticks.length,
+      maxTickTelemetryGapSeconds: tickGapsSeconds.length ? Math.max(...tickGapsSeconds) : null,
       feedErrors: errors.length,
       paperFills: fills.length,
       riskEvents: finalEvents.filter((event) => ['risk.trigger', 'risk.daily-limit'].includes(event?.kind)).length,
@@ -99,6 +104,7 @@ try {
 
   if (result.successfulDexResponses < 1) throw new Error('No successful live DexScreener response observed.');
   if (quotes.length < 1) throw new Error('No feed.quote telemetry sample was recorded during observation.');
+  if (ticks.length < 1) throw new Error('No feed.tick telemetry sample was recorded during observation.');
   if (result.finalDashboardStatus !== 'DEX feed OK') throw new Error(`Dashboard ended unhealthy: ${result.finalDashboardStatus}`);
   if (pageErrors.length) throw new Error(`Browser recorded ${pageErrors.length} uncaught page error(s).`);
 } finally {
