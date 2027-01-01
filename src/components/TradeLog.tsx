@@ -16,7 +16,7 @@ export function TradeLog({ trades }: { trades: Trade[] }) {
           <span>{new Date(t.ts).toLocaleTimeString([], { hour12: false })}</span>
           <span className="side">{t.side.toUpperCase()}</span>
           <span>{t.price.toFixed(3)}</span>
-          <span>{t.usd.toFixed(2)}</span>
+          <span className="usd">{t.usd.toFixed(2)}</span>
           <span className="reason">
             {t.reason}
             {t.pnlUsd !== undefined && (
