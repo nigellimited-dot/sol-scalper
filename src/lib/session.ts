@@ -26,30 +26,32 @@ function isConfig(value: unknown): value is Config {
   const numbers = ['candleSec', 'moveBps', 'confirmCandles', 'gridLevels', 'gridStepBps',
     'orderUsd', 'maxPositionUsd', 'takeProfitBps', 'stopLossBps', 'cooldownCandles',
     'dailyLossLimitUsd', 'feeBps', 'slippageBps', 'staleFeedMs'];
-  return booleans.every((key) => typeof value[key] === 'boolean')
-    && numbers.every((key) => finite(value[key]))
-    && (value.candleSec === 30 || value.candleSec === 60)
-    && value.confirmCandles >= 1 && value.gridLevels >= 1
-    && value.gridStepBps > 0 && value.orderUsd > 0 && value.maxPositionUsd > 0
-    && value.feeBps >= 0 && value.feeBps < 10_000
-    && value.slippageBps >= 0 && value.slippageBps < 10_000
-    && value.cooldownCandles >= 0 && value.dailyLossLimitUsd >= 0 && value.staleFeedMs >= 0;
+  if (!booleans.every((key) => typeof value[key] === 'boolean')
+    || !numbers.every((key) => finite(value[key]))) return false;
+  const n = (key: string) => value[key] as number;
+  return (n('candleSec') === 30 || n('candleSec') === 60)
+    && n('confirmCandles') >= 1 && n('gridLevels') >= 1
+    && n('gridStepBps') > 0 && n('orderUsd') > 0 && n('maxPositionUsd') > 0
+    && n('feeBps') >= 0 && n('feeBps') < 10_000
+    && n('slippageBps') >= 0 && n('slippageBps') < 10_000
+    && n('cooldownCandles') >= 0 && n('dailyLossLimitUsd') >= 0 && n('staleFeedMs') >= 0;
 }
 function isCandle(value: unknown): value is Candle {
-  return isRecord(value) && finite(value.ts) && finite(value.open) && value.open > 0
-    && finite(value.high) && value.high > 0 && finite(value.low) && value.low > 0
-    && finite(value.close) && value.close > 0 && value.high >= value.low;
+  if (!isRecord(value) || !finite(value.ts) || !finite(value.open) || !finite(value.high)
+    || !finite(value.low) || !finite(value.close)) return false;
+  const open = value.open as number, high = value.high as number;
+  const low = value.low as number, close = value.close as number;
+  return open > 0 && high > 0 && low > 0 && close > 0 && high >= low;
 }
 function isTrade(value: unknown): value is Trade {
-  return isRecord(value) && Number.isSafeInteger(value.id) && value.id > 0
-    && finite(value.ts) && (value.side === 'buy' || value.side === 'sell')
-    && finite(value.price) && value.price > 0 && nonNegative(value.sol)
-    && nonNegative(value.usd) && nonNegative(value.feeUsd)
-    && typeof value.reason === 'string'
-    && (value.pnlUsd === undefined || finite(value.pnlUsd));
+  if (!isRecord(value) || !Number.isSafeInteger(value.id) || !finite(value.ts)
+    || (value.side !== 'buy' && value.side !== 'sell') || !finite(value.price)
+    || !nonNegative(value.sol) || !nonNegative(value.usd) || !nonNegative(value.feeUsd)
+    || typeof value.reason !== 'string' || (value.pnlUsd !== undefined && !finite(value.pnlUsd))) return false;
+  return (value.id as number) > 0 && (value.price as number) > 0;
 }
 function isGridLine(value: unknown): value is GridLine {
-  return isRecord(value) && finite(value.price) && value.price > 0
+  return isRecord(value) && finite(value.price) && (value.price as number) > 0
     && (value.side === 'buy' || value.side === 'sell');
 }
 function validEngineState(value: unknown, cfg: Config, startUsd: number): value is RecordValue {
@@ -68,11 +70,12 @@ function validEngineState(value: unknown, cfg: Config, startUsd: number): value 
     'losses', 'gridTrades', 'scalpTrades', 'mark', 'nextId'];
   if (!venueNumbers.every((key) => finite(venue[key]))) return false;
   if (!nonNegative(venue.cashUsd) || !nonNegative(venue.sol) || !nonNegative(venue.avgCostUsd)
-    || !nonNegative(venue.feesUsd) || !Number.isSafeInteger(venue.nextId) || venue.nextId < 1
+    || !nonNegative(venue.feesUsd) || !Number.isSafeInteger(venue.nextId) || (venue.nextId as number) < 1
     || !['wins', 'losses', 'gridTrades', 'scalpTrades'].every((key) => Number.isSafeInteger(venue[key]) && (venue[key] as number) >= 0)) return false;
   if (!Array.isArray(venue.trades) || venue.trades.length > 400 || !venue.trades.every(isTrade)) return false;
   if (!finite(venue.startUsd) || venue.startUsd !== startUsd || startUsd <= 0) return false;
-  if (value.gridLotsSol < 0 || value.gridLotsCostUsd < 0 || value.gridLotsSol > venue.sol + 1e-7) return false;
+  if ((value.gridLotsSol as number) < 0 || (value.gridLotsCostUsd as number) < 0
+    || (value.gridLotsSol as number) > (venue.sol as number) + 1e-7) return false;
   if (value.cfg && JSON.stringify(value.cfg) !== JSON.stringify(cfg)) return false;
   return true;
 }
@@ -112,16 +115,18 @@ export function loadPaperSession(storage?: Storage): RestoredPaperSession | null
       || typeof parsed.running !== 'boolean'
       || !validEngineState(parsed.engine, parsed.cfg, parsed.startUsd)) return null;
 
-    const engine = new TradingEngine(parsed.cfg, parsed.startUsd);
-    const savedEngine = parsed.engine;
+    const cfg = parsed.cfg as Config;
+    const startUsd = parsed.startUsd as number;
+    const engine = new TradingEngine(cfg, startUsd);
+    const savedEngine = parsed.engine as RecordValue;
     const savedVenue = savedEngine.venue as RecordValue;
     const engineFields = { ...savedEngine };
     delete engineFields.venue;
     Object.assign(engine, engineFields);
     Object.assign(engine.venue, savedVenue);
     // The config is authoritative at the session boundary.
-    engine.setConfig(parsed.cfg);
-    return { engine, cfg: parsed.cfg, running: parsed.running };
+    engine.setConfig(cfg);
+    return { engine, cfg, running: parsed.running as boolean };
   } catch {
     return null;
   }
