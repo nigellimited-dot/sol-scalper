@@ -57,16 +57,29 @@ try {
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), undefined, { timeout: 30_000 });
 
+  // Historical replay intentionally requires 1-minute candles. The default
+  // live strategy uses 30-second candles, so select the supported interval
+  // through the real UI before asserting replay readiness.
+  await page.getByRole('button', { name: '1m', exact: true }).click();
+  const twoHourReplay = page.getByRole('button', { name: 'Run 2h DEX replay', exact: true });
+  const dayReplay = page.getByRole('button', { name: 'Run 24h DEX replay', exact: true });
+  await twoHourReplay.waitFor({ state: 'visible' });
+  await page.waitForFunction(() => {
+    const buttons = [...document.querySelectorAll('button')];
+    return buttons.some((button) => button.textContent?.trim() === 'Run 2h DEX replay' && !button.disabled)
+      && buttons.some((button) => button.textContent?.trim() === 'Run 24h DEX replay' && !button.disabled);
+  }, undefined, { timeout: 10_000 });
+
   const replay = async (minutes, label) => {
     const button = page.getByRole('button', { name: label, exact: true });
-    await button.waitFor({ state: 'visible' });
     await button.click();
     await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ timeout: 5_000 });
     await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ state: 'hidden', timeout: 60_000 });
-    await page.getByText('Coverage / requested', { exact: true }).waitFor({ timeout: 5_000 });
+    const coverageLabel = page.getByText('Coverage / requested', { exact: true });
+    await coverageLabel.waitFor({ timeout: 5_000 });
     const coverage = await page.locator('.bt-grid').last().innerText();
-    const match = coverage.match(/Coverage \/ requested\s+(\d+) \/ (\d+) min/);
-    const missingMatch = coverage.match(/Missing minute bars\s+(\d+)/);
+    const match = coverage.match(/Coverage \/ requested\\s+(\\d+) \/ (\\d+) min/);
+    const missingMatch = coverage.match(/Missing minute bars\\s+(\\d+)/);
     if (!match || Number(match[2]) !== minutes || !missingMatch) {
       throw new Error(`${label}: historical replay did not render coverage diagnostics. Output: ${coverage}`);
     }
