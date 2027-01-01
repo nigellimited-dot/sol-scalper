@@ -67,10 +67,10 @@ describe('historical DEX replay', () => {
     expect(() => runHistoricalBacktest({ ...DEFAULT_CONFIG, candleSec: 60 }, candles.slice(0, 10), pool)).toThrow('At least 30');
   });
 
-  it('replays ordered close-only candles through the real paper engine', () => {
+  it('replays observed open and close prices through the real paper engine', () => {
     const result = runHistoricalBacktest({ ...DEFAULT_CONFIG, candleSec: 60 }, candles, pool);
     expect(result.source).toBe('GeckoTerminal');
-    expect(result.executionModel).toBe('close-only');
+    expect(result.executionModel).toBe('open-close-only');
     expect(result.resolutionSeconds).toBe(60);
     expect(result.bars).toBe(40);
     expect(result.stats.equityUsd).toBeGreaterThan(0);
