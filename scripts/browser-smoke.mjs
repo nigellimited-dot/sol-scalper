@@ -1,0 +1,96 @@
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+
+const baseUrl = 'http://127.0.0.1:4173';
+const server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4173'], {
+  stdio: 'ignore',
+  env: process.env,
+});
+let browser;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      const response = await fetch(baseUrl);
+      if (response.ok) return;
+    } catch {}
+    await wait(500);
+  }
+  throw new Error('Vite preview server did not become ready');
+}
+
+try {
+  await waitForServer();
+  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const page = await browser.newPage();
+  const dexResponses = [];
+  const historicalResponses = [];
+  page.on('response', (response) => {
+    if (response.url().includes('api.dexscreener.com')) dexResponses.push(response.status());
+    if (response.url().includes('api.geckoterminal.com')) historicalResponses.push(response.status());
+  });
+
+  await page.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 });
+  await page.getByRole('heading', { name: 'SOL Scalper' }).waitFor();
+  await page.getByRole('heading', { name: 'Strategy settings' }).waitFor();
+  await page.getByText('Equity', { exact: true }).waitFor();
+  await page.getByText('Available cash', { exact: true }).waitFor();
+  await page.getByText('SOL holdings', { exact: true }).waitFor();
+
+  await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), { timeout: 30_000 });
+  if (!dexResponses.some((status) => status === 200)) {
+    throw new Error(`Browser did not receive a successful DexScreener response: ${dexResponses.join(',')}`);
+  }
+
+  const grid = page.locator('label.strategy-toggle').filter({ hasText: 'Grid strategy' }).locator('input');
+  const momentum = page.locator('label.strategy-toggle').filter({ hasText: 'Candle momentum' }).locator('input');
+  const gridInitial = await grid.isChecked();
+  const momentumInitial = await momentum.isChecked();
+  await grid.click();
+  await momentum.click();
+  if (await grid.isChecked() === gridInitial || await momentum.isChecked() === momentumInitial) {
+    throw new Error('Independent strategy toggles did not respond to browser interaction');
+  }
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), { timeout: 30_000 });
+
+  const replay = async (minutes, label) => {
+    const button = page.getByRole('button', { name: label, exact: true });
+    await button.waitFor({ state: 'visible' });
+    await button.click();
+    await page.getByText('Coverage / requested', { exact: true }).waitFor({ timeout: 45_000 });
+    const coverage = await page.locator('.bt-grid').last().innerText();
+    const match = coverage.match(/Coverage \/ requested\s+(\d+) \/ (\d+) min/);
+    const missingMatch = coverage.match(/Missing minute bars\s+(\d+)/);
+    if (!match || Number(match[2]) !== minutes || !missingMatch) {
+      throw new Error(`${label}: historical replay did not render coverage diagnostics. Output: ${coverage}`);
+    }
+    const actual = Number(match[1]);
+    const missing = Number(missingMatch[1]);
+    console.log(JSON.stringify({ replay: label, coverageMinutes: actual, requestedMinutes: minutes, missingIntervals: missing, output: coverage }));
+    if (actual < Math.floor(minutes * 0.95) || missing > Math.ceil(minutes * 0.05)) {
+      throw new Error(`${label}: insufficient historical coverage (${actual}/${minutes}, ${missing} missing bars)`);
+    }
+  };
+
+  await replay(120, 'Run 2h DEX replay');
+  await replay(1440, 'Run 24h DEX replay');
+  if (historicalResponses.some((status) => status !== 200) || historicalResponses.length < 2) {
+    throw new Error(`Expected successful GeckoTerminal requests for both replay windows; statuses: ${historicalResponses.join(',')}`);
+  }
+
+  console.log(JSON.stringify({
+    browserSmoke: 'passed',
+    dexResponses,
+    historicalResponses,
+    strategyToggles: 'independent interaction passed',
+    pauseResume: 'passed',
+    paperOnlyDisclosure: await page.getByText(/Paper execution only/).count() > 0,
+  }));
+} finally {
+  if (browser) await browser.close();
+  server.kill('SIGTERM');
+}
