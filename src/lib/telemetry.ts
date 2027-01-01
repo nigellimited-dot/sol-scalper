@@ -1,5 +1,6 @@
 export type TelemetryKind =
   | 'feed.quote'
+  | 'feed.tick'
   | 'feed.error'
   | 'paper.fill'
   | 'risk.trigger'
@@ -20,7 +21,7 @@ export interface TelemetryEvent {
 }
 
 const STORAGE_KEY = 'sol-scalper.telemetry.v1';
-const MAX_EVENTS = 500;
+const MAX_EVENTS = 5000;
 
 export function appendTelemetry(events: TelemetryEvent[], event: TelemetryEvent, maxEvents = MAX_EVENTS): TelemetryEvent[] {
   return [...events, event].slice(-Math.max(1, maxEvents));
