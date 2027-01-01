@@ -1,0 +1,147 @@
+import { chromium } from 'playwright';
+import { spawn } from 'node:child_process';
+
+const baseUrl = 'http://127.0.0.1:4173';
+const server = spawn('npm', ['run', 'preview', '--', '--host', '127.0.0.1', '--port', '4173'], {
+  stdio: 'ignore',
+  env: process.env,
+});
+let browser;
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitForServer() {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    try {
+      const response = await fetch(baseUrl);
+      if (response.ok) return;
+    } catch {}
+    await wait(500);
+  }
+  throw new Error('Vite preview server did not become ready');
+}
+
+try {
+  await waitForServer();
+  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+  const page = await browser.newPage();
+  const dexResponses = [];
+  const historicalResponses = [];
+  page.on('response', (response) => {
+    if (response.url().includes('api.dexscreener.com')) dexResponses.push(response.status());
+    if (response.url().includes('api.geckoterminal.com')) historicalResponses.push(response.status());
+  });
+
+  await page.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 });
+  await page.getByRole('heading', { name: 'SOL Scalper' }).waitFor();
+  await page.getByRole('heading', { name: 'Strategy settings' }).waitFor();
+  await page.getByText('Equity', { exact: true }).waitFor();
+  await page.getByText('Available cash', { exact: true }).waitFor();
+  await page.getByText('SOL holdings', { exact: true }).waitFor();
+
+  await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), undefined, { timeout: 30_000 });
+  if (!dexResponses.some((status) => status === 200)) {
+    throw new Error(`Browser did not receive a successful DexScreener response: ${dexResponses.join(',')}`);
+  }
+
+  await page.getByRole('heading', { name: 'Paper telemetry' }).waitFor();
+  await page.getByText('Events retained', { exact: true }).waitFor();
+  const exportButton = page.getByRole('button', { name: 'Export JSON', exact: true });
+  await exportButton.waitFor({ state: 'visible' });
+  await page.waitForFunction(() => {
+    const panel = [...document.querySelectorAll('.telemetry-panel')].at(-1);
+    return Number(panel?.querySelector('.telemetry-stats strong')?.textContent ?? 0) > 0;
+  }, undefined, { timeout: 10_000 });
+  const [telemetryDownload] = await Promise.all([
+    page.waitForEvent('download'),
+    exportButton.click(),
+  ]);
+  if (!telemetryDownload.suggestedFilename().endsWith('.json')) {
+    throw new Error('Telemetry export did not produce a JSON download');
+  }
+
+  const grid = page.locator('label.strategy-toggle').filter({ hasText: 'Grid strategy' }).locator('input');
+  const momentum = page.locator('label.strategy-toggle').filter({ hasText: 'Candle momentum' }).locator('input');
+  const gridInitial = await grid.isChecked();
+  const momentumInitial = await momentum.isChecked();
+  await grid.click();
+  await momentum.click();
+  if (await grid.isChecked() === gridInitial || await momentum.isChecked() === momentumInitial) {
+    throw new Error('Independent strategy toggles did not respond to browser interaction');
+  }
+  await page.getByRole('button', { name: 'Pause', exact: true }).click();
+  await page.getByRole('button', { name: 'Resume', exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await page.waitForFunction(() => document.body.innerText.includes('DEX feed OK'), undefined, { timeout: 30_000 });
+
+  // Historical replay intentionally requires 1-minute candles. The default
+  // live strategy uses 30-second candles, so select the supported interval
+  // through the real UI before asserting replay readiness.
+  await page.getByRole('button', { name: '1m', exact: true }).click();
+  const twoHourReplay = page.getByRole('button', { name: 'Run 2h DEX replay', exact: true });
+  const dayReplay = page.getByRole('button', { name: 'Run 24h DEX replay', exact: true });
+  await twoHourReplay.waitFor({ state: 'visible' });
+  await page.waitForFunction(() => {
+    const buttons = [...document.querySelectorAll('button')];
+    return buttons.some((button) => button.textContent?.trim() === 'Run 2h DEX replay' && !button.disabled)
+      && buttons.some((button) => button.textContent?.trim() === 'Run 24h DEX replay' && !button.disabled);
+  }, undefined, { timeout: 10_000 });
+
+  const replay = async (minutes, label) => {
+    const button = page.getByRole('button', { name: label, exact: true });
+    await button.click();
+    await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ timeout: 5_000 });
+    await page.getByText('Loading historical pool candles…', { exact: true }).waitFor({ state: 'hidden', timeout: 60_000 });
+    const diagnostics = page.locator('.bt-grid').last();
+    await diagnostics.waitFor({ state: 'visible', timeout: 5_000 });
+    await page.waitForFunction(() => {
+      const grids = [...document.querySelectorAll('.bt-grid')];
+      const text = grids.at(-1)?.innerText?.toLowerCase() ?? '';
+      return text.includes('coverage / requested') && text.includes('missing minute bars');
+    }, undefined, { timeout: 5_000 });
+    const coverage = await diagnostics.innerText();
+    const match = coverage.match(/coverage\s*\/\s*requested\s+(\d+)\s*\/\s*(\d+)\s*min/i);
+    const missingMatch = coverage.match(/missing minute bars\s+(\d+)/i);
+    if (!match || Number(match[2]) !== minutes || !missingMatch) {
+      throw new Error(`${label}: historical replay did not render coverage diagnostics. Output: ${coverage}`);
+    }
+    const actual = Number(match[1]);
+    const missing = Number(missingMatch[1]);
+    console.log(JSON.stringify({ replay: label, coverageMinutes: actual, requestedMinutes: minutes, missingIntervals: missing, output: coverage }));
+    // GeckoTerminal's inclusive minute boundary can make the elapsed coverage
+    // span one minute longer than the requested lookback. Allow only that
+    // single boundary minute; missing bars remain subject to the 5% limit.
+    if (actual < Math.floor(minutes * 0.95) || actual > minutes + 1 || missing > Math.ceil(minutes * 0.05)) {
+      throw new Error(`${label}: invalid historical coverage (${actual}/${minutes}, ${missing} missing bars)`);
+    }
+  };
+
+  await replay(120, 'Run 2h DEX replay');
+  await replay(1440, 'Run 24h DEX replay');
+  if (historicalResponses.some((status) => status !== 200) || historicalResponses.length < 2) {
+    throw new Error(`Expected successful GeckoTerminal requests for both replay windows; statuses: ${historicalResponses.join(',')}`);
+  }
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(150);
+  const mobileLayout = await page.evaluate(() => ({
+    viewport: window.innerWidth,
+    document: document.documentElement.scrollWidth,
+    app: document.querySelector('.app')?.getBoundingClientRect().width ?? 0,
+  }));
+  if (mobileLayout.document > mobileLayout.viewport) {
+    throw new Error(`Mobile layout overflows horizontally: ${JSON.stringify(mobileLayout)}`);
+  }
+
+  console.log(JSON.stringify({
+    mobileLayout,
+    browserSmoke: 'passed',
+    dexResponses,
+    historicalResponses,
+    strategyToggles: 'independent interaction passed',
+    pauseResume: 'passed',
+    paperOnlyDisclosure: await page.getByText(/Paper execution only/).count() > 0,
+  }));
+} finally {
+  if (browser) await browser.close();
+  server.kill('SIGTERM');
+}

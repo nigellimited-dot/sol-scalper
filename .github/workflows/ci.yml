@@ -2,24 +2,33 @@ name: CI
 
 on:
   push:
+    branches: [main, feat/dex-terminal-dashboard]
+  pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 jobs:
-  build:
+  build-and-browser-smoke:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
-
       - name: Install
         run: npm ci
-
-      - name: Test
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+      - name: Unit tests
         run: npm test
-
       - name: Typecheck and build
         run: npm run build
+      - name: Install browser test runner
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Browser, live DEX feed and historical replay smoke tests
+        run: node scripts/browser-smoke.mjs

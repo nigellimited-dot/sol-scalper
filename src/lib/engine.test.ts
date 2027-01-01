@@ -22,7 +22,7 @@ describe('grid rules', () => {
     const engine = new TradingEngine(makeConfig(), 1000);
     engine.start(T0, 100);
 
-    engine.onTick(T0 + 1000, 99.6);
+    engine.onTick(T0 + 1000, +100.4);
     expect(engine.trades).toHaveLength(0);
 
     engine.onTick(T0 + 2000, 99.4);
@@ -152,13 +152,13 @@ function momentumConfig(over: Partial<Config> = {}): Config {
 }
 
 describe('candle momentum', () => {
-  it('buys on a dip candle', () => {
+  it('buys on a rising candle', () => {
     const engine = new TradingEngine(momentumConfig(), 1000);
     engine.start(T0, 100);
 
     engine.onTick(T0 + 1000, 100); // opens the first candle
-    engine.onTick(T0 + 2000, 99.5); // dip inside the candle
-    engine.onTick(T0 + 31_000, 99.5); // closes it at -50 bps
+    engine.onTick(T0 + 2000, 100.5); // rise inside the candle
+    engine.onTick(T0 + 31_000, 100.5); // closes it at +50 bps
 
     expect(engine.trades).toHaveLength(1);
     expect(engine.trades[0].side).toBe('buy');
@@ -166,17 +166,18 @@ describe('candle momentum', () => {
     expect(engine.scalpTrades).toBe(1);
   });
 
-  it('sells the position on a rise candle', () => {
+  it('sells the position on a falling candle', () => {
     const engine = new TradingEngine(momentumConfig(), 1000);
     engine.start(T0, 100);
 
     engine.onTick(T0 + 1000, 100); // opens candle 1
-    engine.onTick(T0 + 2000, 99.4); // dip inside the candle
-    engine.onTick(T0 + 31_000, 99.4); // closes it: buys
+    engine.onTick(T0 + 2000, 100.6); // rise inside the candle
+    engine.onTick(T0 + 31_000, 100.6); // closes it: buys
     expect(engine.sol).toBeGreaterThan(0);
 
-    engine.onTick(T0 + 32_000, 100.5); // rise inside the next candle
-    engine.onTick(T0 + 61_000, 100.6); // closes it: sells
+    engine.onTick(T0 + 32_000, 100.5); // opens the next candle
+    engine.onTick(T0 + 59_000, 99.4); // fall inside the next candle
+    engine.onTick(T0 + 61_000, 99.4); // closes it: sells
 
     expect(engine.trades[0].side).toBe('sell');
     expect(engine.trades[0].reason).toContain('candle');
@@ -188,12 +189,13 @@ describe('candle momentum', () => {
     engine.start(T0, 100);
 
     engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, 99.5);
-    engine.onTick(T0 + 31_000, 99.5); // first dip: no trade yet
+    engine.onTick(T0 + 2000, 100.5);
+    engine.onTick(T0 + 31_000, 100.5); // first rise: no trade yet
     expect(engine.trades).toHaveLength(0);
 
-    engine.onTick(T0 + 32_000, 99.2);
-    engine.onTick(T0 + 61_000, 99.2); // second dip: the signal agrees
+    engine.onTick(T0 + 32_000, 100.8);
+    engine.onTick(T0 + 60_000, 101.3);
+    engine.onTick(T0 + 61_000, 101.3); // second rise: the signal agrees
     expect(engine.trades).toHaveLength(1);
     expect(engine.trades[0].side).toBe('buy');
   });
@@ -203,10 +205,11 @@ describe('candle momentum', () => {
     engine.start(T0, 100);
 
     engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, 99.5);
-    engine.onTick(T0 + 31_000, 99.5); // dip: one vote to buy
+    engine.onTick(T0 + 2000, 100.5);
+    engine.onTick(T0 + 31_000, 100.5); // rise: one vote to buy
     engine.onTick(T0 + 32_000, 100.2);
-    engine.onTick(T0 + 61_000, 100.2); // rise: one vote to sell
+    engine.onTick(T0 + 60_000, 99.8);
+    engine.onTick(T0 + 61_000, 99.8); // fall: one vote to sell
     expect(engine.trades).toHaveLength(0);
   });
 });
@@ -242,12 +245,13 @@ describe('fees in the rules', () => {
     // 25 bps of signal plus 36 bps of costs: the candle must move 61 bps.
 
     engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, 99.6); // -40 bps: too small to pay for the turn
-    engine.onTick(T0 + 31_000, 99.6);
+    engine.onTick(T0 + 2000, 100.4); // +40 bps: too small to pay for the turn
+    engine.onTick(T0 + 31_000, 100.4);
     expect(engine.trades).toHaveLength(0);
 
-    engine.onTick(T0 + 32_000, 98.8); // -80 bps inside the next candle
-    engine.onTick(T0 + 61_000, 98.8);
+    engine.onTick(T0 + 32_000, 101.2); // +80 bps inside the next candle
+    engine.onTick(T0 + 60_000, 101.2);
+    engine.onTick(T0 + 61_000, 101.2);
     expect(engine.trades).toHaveLength(1);
     expect(engine.trades[0].side).toBe('buy');
   });
@@ -299,16 +303,14 @@ describe('stale feed guard', () => {
 
 describe('take profit', () => {
   it('closes the whole position', () => {
-    const engine = new TradingEngine(momentumConfig({ takeProfitBps: 70 }), 1000);
+    const engine = new TradingEngine(makeConfig({ takeProfitBps: 70, momentumEnabled: false }), 1000);
     engine.start(T0, 100);
 
-    engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, 99.4);
-    engine.onTick(T0 + 31_000, 99.4); // dip candle: buys
+    engine.onTick(T0 + 1000, 99.4); // grid buy
     const solBefore = engine.sol;
     expect(solBefore).toBeGreaterThan(0);
 
-    engine.onTick(T0 + 32_000, 100.6); // about +110 bps: take profit
+    engine.onTick(T0 + 2000, 100.6); // about +120 bps: take profit
 
     const last = engine.trades[0];
     expect(last.side).toBe('sell');
@@ -316,5 +318,209 @@ describe('take profit', () => {
     expect(last.sol).toBeCloseTo(solBefore, 9);
     expect(engine.sol).toBe(0);
     expect(engine.stats().wins).toBe(1);
+  });
+});
+
+
+describe('independent strategy switches',()=>{
+ it('disables grid orders without disabling candle momentum',()=>{const engine=new TradingEngine(momentumConfig({gridEnabled:false,momentumEnabled:true}),1000);engine.start(T0,100);engine.onTick(T0+1000,100);engine.onTick(T0+2000,100.5);engine.onTick(T0+31_000,100.5);expect(engine.trades).toHaveLength(1);expect(engine.trades[0].reason).toContain('candle');expect(engine.gridTrades).toBe(0);});
+ it('disables candle momentum without disabling grid orders',()=>{const engine=new TradingEngine(makeConfig({gridEnabled:true,momentumEnabled:false}),1000);engine.start(T0,100);engine.onTick(T0+1000,99.6);engine.onTick(T0+2000,99.4);expect(engine.trades).toHaveLength(1);expect(engine.trades[0].reason).toContain('grid');expect(engine.scalpTrades).toBe(0);});
+});
+
+
+describe('grid strategy switch regression', () => {
+  it('blocks grid orders when grid is disabled even when price crosses multiple levels', () => {
+    const engine = new TradingEngine(makeConfig({ gridEnabled: false, momentumEnabled: false }), 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4);
+    engine.onTick(T0 + 2000, 99.0);
+    expect(engine.gridTrades).toBe(0);
+    expect(engine.trades).toHaveLength(0);
+  });
+});
+
+
+describe('feed recovery rebase', () => {
+  it('preserves the paper position and clears signal state when the feed recovers', () => {
+    const engine = new TradingEngine(makeConfig(), 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4);
+    expect(engine.sol).toBeGreaterThan(0);
+    const solBefore = engine.sol;
+    const tradesBefore = engine.trades.length;
+
+    engine.rebase(T0 + 5000, 80);
+
+    expect(engine.sol).toBe(solBefore);
+    expect(engine.trades).toHaveLength(tradesBefore);
+    expect(engine.lastPrice).toBe(80);
+    expect(engine.liveCandle).toMatchObject({ open: 80, high: 80, low: 80, close: 80 });
+    expect(engine.feedStale).toBe(false);
+  });
+});
+
+
+describe('feed recovery day rollover', () => {
+  it('resets the daily loss window when the first recovered mark is on a new UTC day', () => {
+    const engine = new TradingEngine(
+      makeConfig({ dailyLossLimitUsd: 0.5, stopLossBps: 120 }),
+      100,
+    );
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4);
+    engine.onTick(T0 + 2000, 98);
+    expect(engine.dayBlocked).toBe(true);
+    expect(engine.dayPnlUsd).toBeLessThanOrEqual(-0.5);
+
+    engine.rebase(T0 + DAY + 1000, 97);
+
+    expect(engine.dayBlocked).toBe(false);
+    expect(engine.dayPnlUsd).toBe(0);
+    expect(engine.dayStartEquity).toBeCloseTo(engine.equityUsd, 8);
+  });
+});
+
+describe('strategy arbitration and inventory ownership', () => {
+  it('executes at most one strategy order when momentum and grid trigger together', () => {
+    const cfg = makeConfig({
+      gridEnabled: true, momentumEnabled: true, moveBps: 10,
+      feeBps: 0, slippageBps: 0, takeProfitBps: 10_000, stopLossBps: 10_000,
+    });
+    const engine = new TradingEngine(cfg, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4); // grid buy
+    engine.onTick(T0 + 2000, 100.4); // open rising candle
+    const orders = engine.onTick(T0 + 31_000, 101.2); // momentum buy and grid sell level crossed
+    expect(orders).toHaveLength(1);
+    expect(engine.trades).toHaveLength(2);
+    expect(engine.trades[0].reason).toContain('candle');
+    expect(engine.gridTrades).toBe(1);
+    expect(engine.scalpTrades).toBe(1);
+  });
+
+  it('executes only the first grid level after a multi-level price jump', () => {
+    const engine = new TradingEngine(makeConfig({ momentumEnabled: false }), 1000);
+    engine.start(T0, 100);
+    const orders = engine.onTick(T0 + 1000, 98.7);
+    expect(orders).toHaveLength(1);
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.trades[0].reason).toContain('grid buy 99.500');
+  });
+
+  it('does not let grid sells consume SOL bought by candle momentum', () => {
+    const cfg = makeConfig({
+      gridEnabled: true, momentumEnabled: true, moveBps: 10,
+      feeBps: 0, slippageBps: 0, takeProfitBps: 10_000, stopLossBps: 10_000,
+    });
+    const engine = new TradingEngine(cfg, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 100.4);
+    engine.onTick(T0 + 2000, 101.2);
+    engine.onTick(T0 + 31_000, 101.2); // closed rising candle buys
+    expect(engine.sol).toBeGreaterThan(0);
+    engine.setConfig({ ...cfg, momentumEnabled: false });
+    engine.onTick(T0 + 32_000, 104); // re-anchor grid beyond outer band
+    engine.onTick(T0 + 33_000, 104.6); // cross new sell level, but no grid-owned SOL
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.sol).toBeGreaterThan(0);
+  });
+
+  it('gives take-profit priority over a grid buy on the same tick', () => {
+    const base = makeConfig({ momentumEnabled: false, takeProfitBps: 10_000, feeBps: 0, slippageBps: 0 });
+    const engine = new TradingEngine(base, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4); // grid position
+    engine.onTick(T0 + 2000, 103.2); // re-anchor without taking profit
+    engine.setConfig({ ...base, takeProfitBps: 70 });
+    const orders = engine.onTick(T0 + 3000, 102.4); // profitable exit and lower grid level crossed
+    expect(orders).toHaveLength(1);
+    expect(engine.trades).toHaveLength(2);
+    expect(engine.trades[0].reason).toContain('take profit');
+    expect(engine.sol).toBe(0);
+  });
+
+  it('updates daily P&L immediately after a fresh mark', () => {
+    const engine = new TradingEngine(makeConfig({ momentumEnabled: false, dailyLossLimitUsd: 0 }), 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4);
+    engine.onTick(T0 + 2000, 98.5);
+    expect(engine.dayPnlUsd).toBeCloseTo(engine.equityUsd - engine.dayStartEquity, 8);
+  });
+});
+
+
+describe('cooldown signal boundary', () => {
+  it('does not buy on the candle close that consumes the final cooldown count', () => {
+    const cfg = makeConfig({
+      gridEnabled: false, momentumEnabled: true, moveBps: 10,
+      feeBps: 0, slippageBps: 0, takeProfitBps: 10_000,
+      stopLossBps: 100, cooldownCandles: 2,
+    });
+    const engine = new TradingEngine(cfg, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 100);
+    engine.onTick(T0 + 2000, 100.5);
+    engine.onTick(T0 + 31_000, 100.5); // momentum buy
+    expect(engine.sol).toBeGreaterThan(0);
+    engine.onTick(T0 + 32_000, 99); // stop loss; two full candles paused
+    expect(engine.cooldownLeft).toBe(2);
+    engine.onTick(T0 + 60_000, 101.2);
+    engine.onTick(T0 + 61_000, 101.2); // first paused candle closes
+    expect(engine.cooldownLeft).toBe(1);
+    expect(engine.trades).toHaveLength(2);
+    engine.onTick(T0 + 90_000, 102.5);
+    engine.onTick(T0 + 91_000, 102.5); // final paused candle closes
+    expect(engine.cooldownLeft).toBe(0);
+    expect(engine.trades).toHaveLength(2);
+    engine.onTick(T0 + 120_000, 103.5); // opens the next candle
+    engine.onTick(T0 + 121_000, 103.5);
+    expect(engine.trades).toHaveLength(2);
+    engine.onTick(T0 + 150_000, 103.5); // closes a flat candle and opens another
+    engine.onTick(T0 + 160_000, 104.5); // rise inside the new candle
+    engine.onTick(T0 + 180_000, 104.5); // closes it; cooldown has ended
+    expect(engine.trades).toHaveLength(3);
+    expect(engine.trades[0].side).toBe('buy');
+  });
+});
+
+
+describe('risk thresholds after execution costs', () => {
+  it('does not trigger take profit until net exit proceeds clear the threshold', () => {
+    const cfg = makeConfig({
+      momentumEnabled: false, takeProfitBps: 70,
+      feeBps: 8, slippageBps: 10, gridStepBps: 50,
+    });
+    const engine = new TradingEngine(cfg, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4); // grid buy
+    expect(engine.sol).toBeGreaterThan(0);
+    engine.onTick(T0 + 2000, 100.4); // gross mark looks profitable, net exit is below +70 bps
+    expect(engine.sol).toBeGreaterThan(0);
+    expect(engine.trades[0].reason).toContain('grid');
+    engine.onTick(T0 + 3000, 100.6); // net proceeds now clear the take-profit threshold
+    expect(engine.trades[0].reason).toContain('take profit');
+    expect(engine.sol).toBe(0);
+  });
+});
+
+
+describe('grid cost-basis protection', () => {
+  it('holds grid inventory after a downward re-anchor until net proceeds exceed its cost', () => {
+    const cfg = makeConfig({
+      momentumEnabled: false, feeBps: 0, slippageBps: 0,
+      stopLossBps: 10_000, takeProfitBps: 10_000,
+    });
+    const engine = new TradingEngine(cfg, 1000);
+    engine.start(T0, 100);
+    engine.onTick(T0 + 1000, 99.4); // grid buy at 99.4
+    expect(engine.sol).toBeGreaterThan(0);
+    engine.onTick(T0 + 2000, 96.8); // price leaves lower band; grid re-anchors
+    engine.onTick(T0 + 3000, 97.4); // new sell level crossed below grid cost basis
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.sol).toBeGreaterThan(0);
+    engine.onTick(T0 + 4000, 99.5); // recovery crosses a sell level above grid cost
+    expect(engine.trades).toHaveLength(2);
+    expect(engine.trades[0].side).toBe('sell');
+    expect(engine.trades[0].reason).toContain('grid sell');
   });
 });
