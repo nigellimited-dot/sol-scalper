@@ -37,7 +37,7 @@ function isConfig(value: unknown): value is Config {
     && n('gridLevels') >= 0 && n('gridLevels') <= 12
     && n('gridStepBps') >= 10 && n('gridStepBps') <= 120
     && n('orderUsd') >= 5 && n('orderUsd') <= 200
-    && n('maxPositionUsd') >= n('orderUsd') && n('maxPositionUsd') <= 1000
+    && n('maxPositionUsd') >= 10 && n('maxPositionUsd') <= 1000
     && n('takeProfitBps') >= 10 && n('takeProfitBps') <= 300
     && n('stopLossBps') >= 20 && n('stopLossBps') <= 500
     && n('feeBps') >= 0 && n('feeBps') <= 100
@@ -90,7 +90,7 @@ function validEngineState(value: unknown, cfg: Config, startUsd: number): value 
     'losses', 'gridTrades', 'scalpTrades', 'mark', 'nextId'];
   if (!venueNumbers.every((key) => finite(venue[key]))) return false;
   if (!nonNegative(venue.cashUsd) || !nonNegative(venue.sol) || !nonNegative(venue.avgCostUsd)
-    || !nonNegative(venue.feesUsd) || !nonNegative(venue.realizedUsd) || !nonNegative(venue.mark)
+    || !nonNegative(venue.feesUsd) || !nonNegative(venue.mark)
     || !Number.isSafeInteger(venue.nextId) || (venue.nextId as number) < 1
     || !['wins', 'losses', 'gridTrades', 'scalpTrades'].every((key) => Number.isSafeInteger(venue[key]) && (venue[key] as number) >= 0)) return false;
   if (!Array.isArray(venue.trades) || venue.trades.length > 400 || !venue.trades.every(isTrade)) return false;
