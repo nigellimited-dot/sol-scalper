@@ -20,6 +20,9 @@ export interface HistoricalBacktestResult {
   startPrice: number;
   finalPrice: number;
   minutes: number;
+  requestedMinutes: number;
+  coverageMinutes: number;
+  missingIntervals: number;
   bars: number;
   poolAddress: string;
   source: 'GeckoTerminal';
@@ -97,7 +100,7 @@ export async function fetchHistoricalCandles(
  * engine processes both observations in sequence and fills at the observation
  * that triggers an order. Intraminute highs/lows are never used or inferred.
  */
-export function runHistoricalBacktest(cfg: Config, candles: HistoricalCandle[], poolAddress: string): HistoricalBacktestResult {
+export function runHistoricalBacktest(cfg: Config, candles: HistoricalCandle[], poolAddress: string, requestedMinutes = candles.length): HistoricalBacktestResult {
   if (cfg.candleSec !== 60) {
     throw new Error('Historical OHLCV replay supports 60-second candles only; 30-second candles need tick data');
   }
@@ -126,11 +129,20 @@ export function runHistoricalBacktest(cfg: Config, candles: HistoricalCandle[], 
     if (!reanchoredAfterGap) engine.onTick(candle.timestamp * 1000 + 59_000, candle.close);
   }
 
+  const missingIntervals = ordered.slice(1).reduce((count, candle, index) =>
+    count + Math.max(0, Math.round((candle.timestamp - ordered[index].timestamp) / BAR_SECONDS) - 1), 0);
+  const coverageMinutes = ordered.length > 0
+    ? Math.round((ordered[ordered.length - 1].timestamp - first.timestamp) / BAR_SECONDS) + 1
+    : 0;
+
   return {
     stats: engine.stats(),
     startPrice: first.open,
     finalPrice: ordered[ordered.length - 1].close,
     minutes: ordered.length,
+    requestedMinutes,
+    coverageMinutes,
+    missingIntervals,
     bars: ordered.length,
     poolAddress,
     source: 'GeckoTerminal',
