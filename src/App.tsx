@@ -83,7 +83,7 @@ export default function App() {
         if (blocked && !dayBlockedRef.current) {
           track('risk.daily-limit', 'Daily loss limit reached; new buys are blocked.', {
             dayPnlUsd: engineRef.current.dayPnlUsd,
-            limitUsd: cfg.dailyLossLimitUsd,
+            limitUsd: engineRef.current.cfg.dailyLossLimitUsd,
           });
         }
         dayBlockedRef.current = blocked;
