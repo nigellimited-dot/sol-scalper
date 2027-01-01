@@ -34,9 +34,9 @@ export default function App() {
   // A restored session must rebase on its first fresh quote; never trade across an unseen page-offline gap.
   const feedGap = useRef(Boolean(initialSession));
   const lastQuoteTelemetryAt = useRef(0);
-  const lastTelemetryTradeId = useRef(0);
+  const lastTelemetryTradeId = useRef(initialSession?.engine.trades[0]?.id ?? 0);
   const lastErrorTelemetry = useRef({ message: '', at: 0 });
-  const dayBlockedRef = useRef(false);
+  const dayBlockedRef = useRef(initialSession?.engine.dayBlocked ?? false);
   const engine = engineRef.current;
 
   const track = (kind: TelemetryKind, message: string, metadata?: TelemetryEvent['metadata']) => {
