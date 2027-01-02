@@ -66,7 +66,7 @@ export function ManualTradePanel(props: Props) {
       </div>
       <div className="manual-balance-grid">
         <div><span>Available balance</span><strong>{money(book.balanceUsd)}</strong></div>
-        <div><span>Open P&amp;L</span><strong className={openPnl >= 0 ? 'good' : 'bad'}>{openPnl === null ? '—' : money(openPnl)}</strong></div>
+        <div><span>Open P&amp;L</span><strong className={openPnl === null ? '' : openPnl >= 0 ? 'good' : 'bad'}>{openPnl === null ? '—' : money(openPnl)}</strong></div>
         <div><span>Realized P&amp;L</span><strong className={realizedPnl >= 0 ? 'good' : 'bad'}>{money(realizedPnl)}</strong></div>
       </div>
       <div className="manual-market-row">
