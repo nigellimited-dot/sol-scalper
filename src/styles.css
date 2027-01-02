@@ -583,3 +583,33 @@ input[type='range']::-moz-range-thumb {
   .manual-trade-row { grid-template-columns: 1fr 1fr; }
   .manual-market-row strong { font-size: 14px; }
 }
+
+/* Compact, collapsible strategy controls */
+.config-compact { gap: 7px; }
+.config-switches { padding: 2px 0 5px; }
+.config-section-kicker { margin: 0 0 6px; color: #6b7f96; font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.config-compact .strategy-toggle { margin: 3px 0; padding: 7px 9px; grid-template-columns: 15px minmax(0,auto) 1fr; gap: 7px; }
+.config-dropdown { overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+.config-dropdown > summary { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; min-height: 39px; padding: 8px 10px; cursor: pointer; list-style: none; color: #dce7f5; font-size: 11.5px; font-weight: 650; }
+.config-dropdown > summary::-webkit-details-marker { display: none; }
+.config-dropdown > summary::after { content: '＋'; grid-column: 2; grid-row: 1; color: #8ea5c2; font: 15px var(--mono); }
+.config-dropdown[open] > summary::after { content: '−'; }
+.config-dropdown > summary small { grid-column: 1; grid-row: 2; overflow: hidden; color: var(--muted-2); font-size: 9px; font-weight: 400; text-overflow: ellipsis; white-space: nowrap; }
+.config-dropdown > summary::after { grid-column: 2; grid-row: 1 / span 2; }
+.config-dropdown-body { display: flex; flex-direction: column; gap: 6px; padding: 3px 9px 10px; border-top: 1px solid var(--line); }
+.config-select-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(118px, 42%); align-items: center; gap: 8px; min-height: 34px; }
+.config-select-label { display: flex; flex-direction: column; gap: 1px; min-width: 0; color: #c2cfe0; font-size: 10.5px; }
+.config-select-label strong { font-weight: 550; }
+.config-select-label em { color: #6b7f96; font-size: 9px; font-style: normal; }
+.config-select-control { position: relative; display: block; min-width: 0; }
+.config-select-control select { width: 100%; height: 31px; padding: 0 27px 0 9px; appearance: none; color: #e2ecf9; border: 1px solid var(--line-2); border-radius: 6px; background: #0b121d; font: 10.5px var(--mono); cursor: pointer; }
+.config-select-control select:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
+.config-select-chevron { position: absolute; top: 5px; right: 9px; color: #91a7c2; font-size: 14px; pointer-events: none; }
+@media (max-width: 640px) {
+  .config-dropdown > summary { min-height: 37px; padding: 7px 9px; }
+  .config-dropdown-body { padding-right: 8px; padding-left: 8px; }
+  .config-select-row { grid-template-columns: minmax(0,1fr) minmax(112px, 45%); gap: 6px; }
+  .config-select-label { font-size: 10px; }
+  .config-compact .strategy-toggle { grid-template-columns: 15px minmax(0,1fr); }
+  .config-compact .strategy-toggle em { grid-column: 2; text-align: left; }
+}
