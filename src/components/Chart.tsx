@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Candle, GridLine, Trade } from '../lib/types';
+import type { Candle, Trade } from '../lib/types';
 import type { ManualTrade } from '../lib/manual';
 import './Chart.css';
 
 interface Props {
   candles: Candle[];
   current: Candle | null;
-  grid: GridLine[];
-  trades: Trade[];
+    trades: Trade[];
   manualTrades: ManualTrade[];
   price: number;
   candleSec: number;
@@ -21,7 +20,7 @@ const PAD = { top: 34, right: 220, bottom: 42, left: 16 };
 const MAX_BARS = 72;
 const MARKER_ANIMATION_MS = 950;
 
-export function Chart({ candles, current, grid, trades, manualTrades, price, candleSec, gridLevels, gridStepBps }: Props) {
+export function Chart({ candles, current, trades, manualTrades, price, candleSec, gridLevels, gridStepBps }: Props) {
   // Presentation-only interpolation between real DEX quote samples.
   // Strategy signals, fills, telemetry and P&L use the unmodified quote.
   const [visualPrice, setVisualPrice] = useState(price);
@@ -147,7 +146,7 @@ export function Chart({ candles, current, grid, trades, manualTrades, price, can
           </g>
         );
       })}
-      {visibleTrades.map((trade, index) => {
+      {visibleTrades.map((trade) => {
         const tx = xTime(trade.ts);
         const ty = y(trade.price);
         const buy = trade.side === 'buy';
