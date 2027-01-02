@@ -1,10 +1,13 @@
+import { useRef } from 'react';
 import type { Candle, GridLine, Trade } from '../lib/types';
+import type { ManualTrade } from '../lib/manual';
 
 interface Props {
   candles: Candle[];
   current: Candle | null;
   grid: GridLine[];
   trades: Trade[];
+  manualTrades: ManualTrade[];
   price: number;
   candleSec: number;
 }
@@ -14,7 +17,8 @@ const H = 400;
 const PAD = { top: 26, right: 66, bottom: 32, left: 12 };
 const MAX_BARS = 80;
 
-export function Chart({ candles, current, grid, trades, price, candleSec }: Props) {
+export function Chart({ candles, current, grid, trades, manualTrades, price, candleSec }: Props) {
+  const previousPriceRef = useRef(price);
   const all = current ? [...candles, current] : [...candles];
   const view = all.slice(-MAX_BARS);
   const innerW = W - PAD.left - PAD.right;
@@ -25,6 +29,7 @@ export function Chart({ candles, current, grid, trades, price, candleSec }: Prop
   const offset = innerW - usedW;
 
   if (view.length === 0) {
+    previousPriceRef.current = price;
     return (
       <div className="chart-empty">
         Waiting for the first candles. Keep the bot running for {candleSec * 2} seconds.
@@ -49,6 +54,10 @@ export function Chart({ candles, current, grid, trades, price, candleSec }: Prop
   max += padY;
 
   const y = (p: number) => PAD.top + ((max - p) / (max - min)) * innerH;
+  const previousY = y(previousPriceRef.current > 0 ? previousPriceRef.current : price);
+  const targetY = y(price > 0 ? price : previousPriceRef.current);
+  const markerDeltaY = targetY - previousY;
+  previousPriceRef.current = price > 0 ? price : previousPriceRef.current;
   const xAt = (i: number) => PAD.left + offset + i * step + step / 2;
 
   const t0 = view[0].ts;
@@ -57,6 +66,7 @@ export function Chart({ candles, current, grid, trades, price, candleSec }: Prop
 
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => min + (max - min) * f);
   const visibleTrades = trades.filter((t) => t.ts >= t0).slice(0, 60);
+  const visibleManualTrades = manualTrades.filter((t) => t.openedAt >= t0 || (t.settledAt ?? 0) >= t0).slice(0, 30);
 
   return (
     <svg className="chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="SOL price chart">
@@ -97,6 +107,19 @@ export function Chart({ candles, current, grid, trades, price, candleSec }: Prop
         );
       })}
 
+      {visibleManualTrades.map((t) => {
+        const startX = Math.max(PAD.left, xTime(t.openedAt));
+        const endX = t.status === 'open' ? W - PAD.right : xTime(t.settledAt ?? t.expiresAt);
+        return (
+          <g key={'manual-' + t.id} className={'manual-chart-trade ' + t.side}>
+            <line x1={startX} x2={Math.max(startX + 8, endX)} y1={y(t.entryPrice)} y2={y(t.entryPrice)} className="manual-entry-line" />
+            <circle cx={startX} cy={y(t.entryPrice)} r={5} className="manual-entry-dot" />
+            <text x={Math.min(startX + 8, W - PAD.right - 90)} y={y(t.entryPrice) - 7} className="manual-entry-label">{t.side.toUpperCase()} · ${t.entryPrice.toFixed(2)}</text>
+            {t.status === 'settled' && t.exitPrice && <circle cx={xTime(t.settledAt ?? t.expiresAt)} cy={y(t.exitPrice)} r={4} className="manual-exit-dot" />}
+          </g>
+        );
+      })}
+
       {visibleTrades.map((t) => (
         <g key={t.id} className={`fill ${t.side}`}>
           <circle cx={xTime(t.ts)} cy={y(t.price)} r={3.6} />
@@ -104,10 +127,11 @@ export function Chart({ candles, current, grid, trades, price, candleSec }: Prop
       ))}
 
       {price > 0 && (
-        <g>
-          <line x1={PAD.left} x2={W - PAD.right} y1={y(price)} y2={y(price)} className="last-price" />
-          <rect x={W - PAD.right + 2} y={y(price) - 9} width={60} height={18} className="last-tag" />
-          <text x={W - PAD.right + 8} y={y(price) + 4} className="last-text">
+        <g className="live-price-marker" style={{ transform: 'translateY(' + markerDeltaY + 'px)', transition: 'transform 2.25s linear' }}>
+          <line x1={PAD.left} x2={W - PAD.right} y1={previousY} y2={previousY} className="last-price" />
+          <circle cx={W - PAD.right - 8} cy={previousY} r={4} className="last-pulse" />
+          <rect x={W - PAD.right + 2} y={previousY - 9} width={60} height={18} className="last-tag" />
+          <text x={W - PAD.right + 8} y={previousY + 4} className="last-text">
             {price.toFixed(2)}
           </text>
         </g>
