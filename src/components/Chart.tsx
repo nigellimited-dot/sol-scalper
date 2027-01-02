@@ -150,15 +150,15 @@ export function Chart({ candles, current, trades, manualTrades, price, candleSec
         const tx = xTime(trade.ts);
         const ty = y(trade.price);
         const buy = trade.side === 'buy';
-        const markerY = ty + (buy ? 28 : -28);
-        const labelY = markerY + (buy ? 22 : -13);
+        const markerY = ty + (buy ? 44 : -44);
+        const labelY = markerY + (buy ? 36 : -24);
         const amount = `${trade.usd.toFixed(0)}`;
         return (
           <g key={trade.id} className={`fill trade-marker ${trade.side}`}>
             <line x1={tx} x2={tx} y1={ty} y2={markerY + (buy ? -8 : 8)} className="trade-marker-stem" />
             <path d={buy ? `M ${tx} ${ty + 2} l -7 12 h 14 z` : `M ${tx} ${ty - 2} l -7 -12 h 14 z`} className="trade-marker-arrow" />
-            <rect x={Math.max(PAD.left, Math.min(tx - 34, W - PAD.right - 70))} y={labelY - 12} width="68" height="20" rx="5" className="trade-marker-tag" />
-            <text x={Math.max(PAD.left + 34, Math.min(tx, W - PAD.right - 36))} y={labelY + 2} textAnchor="middle" className="trade-marker-text">{buy ? 'BUY' : 'SELL'} {amount}</text>
+            <rect x={Math.max(PAD.left, Math.min(tx - 90, W - PAD.right - 184))} y={labelY - 30} width="180" height="54" rx="5" className="trade-marker-tag" />
+            <text x={Math.max(PAD.left + 90, Math.min(tx, W - PAD.right - 90))} y={labelY + 2} textAnchor="middle" className="trade-marker-text">{buy ? 'BUY' : 'SELL'} {amount}</text>
           </g>
         );
       })}
@@ -166,8 +166,8 @@ export function Chart({ candles, current, trades, manualTrades, price, candleSec
         <g className="live-price-marker">
           <line x1={PAD.left} x2={W - PAD.right} y1={markerY} y2={markerY} className="last-price" />
           <circle cx={W - PAD.right - 7} cy={markerY} r={5.5} className="last-pulse" />
-          <rect x={W - PAD.right + 3} y={markerY - 15} width={PAD.right - 8} height={30} className="last-tag" />
-          <text x={W - PAD.right + 11} y={markerY + 5} className="last-text">{displayPrice.toFixed(5)}</text>
+          <rect x={W - PAD.right + 3} y={markerY - 31} width={PAD.right - 8} height={62} className="last-tag" />
+          <text x={W - PAD.right + 11} y={markerY + 16} className="last-text">{displayPrice.toFixed(5)}</text>
         </g>
       )}
       <text x={PAD.left + 2} y={18} className="chart-live-caption">LIVE SOL / USDC</text>
