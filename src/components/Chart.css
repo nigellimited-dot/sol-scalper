@@ -1,234 +1,72 @@
-/* Larger, high-contrast ExpertOption-inspired chart presentation. */
+/* Focused OHLC chart styling for the redesigned trading terminal. */
 .chart-expert {
-  background: linear-gradient(180deg, #0b1421 0%, #080e17 100%);
-  border-color: #24354b;
-  border-radius: 12px;
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  background: linear-gradient(180deg, #0b1420 0%, #08111b 100%);
+  border: 1px solid #213249;
+  border-radius: 9px;
 }
-.chart-expert .axis-gutter {
-  fill: rgba(16, 27, 43, .94);
-  stroke: #26384f;
-  stroke-width: 1;
-}
-.chart-expert .gridline {
-  stroke: #233247;
-  stroke-width: 1.15;
-  opacity: .9;
-}
+.chart-expert .axis-gutter { fill: #101c2a; stroke: #26394f; stroke-width: 1; }
+.chart-expert .gridline { stroke: #1d2b3d; stroke-width: 1; opacity: .9; }
 .chart-expert .axis {
-  fill: #d6e1f1;
-  font: 700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  fill: #a9bad0; font: 650 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
-  paint-order: stroke;
-  stroke: #0b1421;
-  stroke-width: 2px;
-  stroke-linejoin: round;
 }
-.chart-expert .time {
-  fill: #a5b6cc;
-  font: 600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+.chart-expert .time { fill: #8195ad; font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.chart-expert .chart-live-caption, .chart-expert .chart-axis-caption, .chart-expert .chart-interval {
+  fill: #8298b2; font: 700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .07em;
 }
-.chart-expert .chart-live-caption,
-.chart-expert .chart-axis-caption,
-.chart-expert .chart-interval {
-  fill: #9fb2cb;
-  font: 700 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  letter-spacing: .08em;
-}
-.chart-expert .chart-live-caption { fill: #6ee7ae; }
-.chart-expert .chart-interval { fill: #72869f; font-weight: 600; letter-spacing: .02em; }
-.chart-expert .level {
-  stroke-width: 1.35;
-  stroke-dasharray: 5 5;
-  opacity: .72;
-}
+.chart-expert .chart-live-caption { fill: #55dcb1; }
+.chart-expert .chart-interval { letter-spacing: .02em; }
+.chart-expert .level { stroke-width: 1; stroke-dasharray: 4 5; opacity: .55; }
+.chart-expert .level.buy { stroke: #20d99a; }
+.chart-expert .level.sell { stroke: #ff5474; }
 .chart-expert .level-label {
-  font: 700 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  paint-order: stroke;
-  stroke: #080e17;
-  stroke-width: 3px;
-  stroke-linejoin: round;
+  font: 700 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  paint-order: stroke; stroke: #08111b; stroke-width: 3px; stroke-linejoin: round;
 }
-.chart-expert .candle line { stroke-width: 1.8; }
-.chart-expert .candle rect {
-  rx: 1.8;
-  stroke-width: 1.5;
-  transition: y .12s linear, height .12s linear;
-}
-.chart-expert .candle.up line,
-.chart-expert .candle.up rect {
-  stroke: #35e69a;
-  fill: rgba(39, 213, 139, .72);
-}
-.chart-expert .candle.down line,
-.chart-expert .candle.down rect {
-  stroke: #ff6476;
-  fill: rgba(238, 72, 94, .72);
-}
-.chart-expert .candle.live rect {
-  filter: url(#chart-candle-glow);
-  stroke-width: 2;
-}
-.chart-expert .last-price {
-  stroke: #d5e3ff;
-  stroke-width: 1.5;
-  stroke-dasharray: 5 4;
-  opacity: .95;
-}
-.chart-expert .last-tag {
-  fill: url(#chart-live-tag);
-  stroke: #8db5ff;
-  stroke-width: 1.5;
-  rx: 6;
-}
+.chart-expert .level-label.buy { fill: #35e3aa; }
+.chart-expert .level-label.sell { fill: #ff7890; }
+.chart-expert .ohlc-bar line { fill: none; stroke-width: 2.1; stroke-linecap: square; opacity: 1; }
+.chart-expert .ohlc-bar.up line { stroke: #20d99a; }
+.chart-expert .ohlc-bar.down line { stroke: #ff5474; }
+.chart-expert .ohlc-bar.live line { stroke-width: 2.8; filter: drop-shadow(0 0 2px currentColor); }
+.chart-expert .ohlc-bar .ohlc-open, .chart-expert .ohlc-bar .ohlc-close { stroke-width: 2.5; }
+.chart-expert .last-price { stroke: #d5e3ff; stroke-width: 1.3; stroke-dasharray: 4 4; opacity: .9; }
+.chart-expert .last-tag { fill: url(#chart-live-tag); stroke: #6c9ce1; stroke-width: 1.2; rx: 5; }
 .chart-expert .last-text {
-  fill: #fff;
-  font: 800 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  fill: #fff; font: 800 18px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-variant-numeric: tabular-nums;
-  paint-order: stroke;
-  stroke: rgba(15, 29, 49, .45);
-  stroke-width: 1px;
 }
-.chart-expert .last-pulse {
-  fill: #f5f8ff;
-  stroke: #83b0ff;
-  stroke-width: 2.5;
-  filter: drop-shadow(0 0 5px rgba(131, 176, 255, .95));
-}
-.chart-expert .fill circle { stroke-width: 1.7; }
+.chart-expert .last-pulse { fill: #f5f8ff; stroke: #83b0ff; stroke-width: 2; filter: drop-shadow(0 0 4px rgba(131,176,255,.8)); }
+.chart-expert .fill circle { stroke: #08111b; stroke-width: 1.4; }
 .chart-expert .manual-entry-label {
-  fill: #f0f5ff;
-  font: 700 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  stroke-width: 3.5px;
+  fill: #eef5ff; font: 700 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  paint-order: stroke; stroke: #08111b; stroke-width: 3px;
 }
-.chart-expert .manual-chart-trade .manual-entry-line { stroke-width: 1.6; }
-@media (max-width: 640px) {
-  .chart-expert .axis { font-size: 13px; }
-  .chart-expert .time { font-size: 11px; }
-  .chart-expert .last-text { font-size: 13px; }
-  .chart-expert .level-label { font-size: 10.5px; }
-}
-
-
-/* Faster, brighter candle treatment: crisp bodies, luminous wicks, stronger live bar. */
-.chart-expert .candle line {
-  stroke-width: 2.15;
-  stroke-linecap: round;
-  opacity: .98;
-}
-.chart-expert .candle rect.candle-body {
-  rx: 3;
-  stroke-width: 1.25;
-  transition: y .08s linear, height .08s linear;
-}
-.chart-expert .candle.up rect.candle-body {
-  fill: url(#candle-up-fill);
-  stroke: #8dffd0;
-  filter: drop-shadow(0 0 3px rgba(39, 230, 154, .28));
-}
-.chart-expert .candle.down rect.candle-body {
-  fill: url(#candle-down-fill);
-  stroke: #ff9baa;
-  filter: drop-shadow(0 0 3px rgba(255, 80, 108, .28));
-}
-.chart-expert .candle.live rect.candle-body {
-  stroke-width: 1.8;
-  filter: url(#chart-candle-glow);
-}
-.chart-expert .candle.live line {
-  stroke-width: 2.6;
-}
-
-
-/* ExpertOption-style chart emphasis with a much larger right-hand price scale. */
-.chart-expert .axis { font-size: 31px; font-weight: 800; }
-.chart-expert .time { font-size: 18px; font-weight: 700; }
-.chart-expert .chart-live-caption,
-.chart-expert .chart-axis-caption,
-.chart-expert .chart-interval { font-size: 16px; }
-.chart-expert .level-label { font-size: 21px; font-weight: 800; }
-.chart-expert .last-text { font-size: 32px; font-weight: 900; }
-.chart-expert .manual-entry-label { font-size: 18px; font-weight: 800; }
-@media (max-width: 640px) {
-  .chart-expert .axis { font-size: 22px; }
-  .chart-expert .time { font-size: 14px; }
-  .chart-expert .last-text { font-size: 24px; }
-  .chart-expert .level-label { font-size: 16px; }
-}
-
-
-/* Trade fills are labelled on the continuous candle chart; reference grid tracks live price. */
-.chart-expert .trade-marker-stem { stroke-width: 2; opacity: .95; }
-.chart-expert .trade-marker-arrow { stroke-width: 1.5; }
-.chart-expert .trade-marker.buy .trade-marker-stem,
-.chart-expert .trade-marker.buy .trade-marker-arrow { stroke: #20e58b; fill: #20e58b; }
-.chart-expert .trade-marker.sell .trade-marker-stem,
-.chart-expert .trade-marker.sell .trade-marker-arrow { stroke: #ff596d; fill: #ff596d; }
-.chart-expert .trade-marker-tag { fill: rgba(5, 13, 23, .94); stroke-width: 1.3; }
-.chart-expert .trade-marker.buy .trade-marker-tag { stroke: #20e58b; }
-.chart-expert .trade-marker.sell .trade-marker-tag { stroke: #ff596d; }
-.chart-expert .trade-marker-text { font: 800 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #f5f8ff; }
-/* Restore normal dashboard price-axis and label proportions. */
-.chart-expert .axis { font-size: 14px; font-weight: 700; }
-.chart-expert .time { font-size: 12px; font-weight: 600; }
-.chart-expert .chart-live-caption, .chart-expert .chart-axis-caption, .chart-expert .chart-interval { font-size: 11px; }
-.chart-expert .level-label { font-size: 11.5px; font-weight: 700; }
-.chart-expert .last-text { font-size: 14px; font-weight: 800; }
-.chart-expert .manual-entry-label { font-size: 11px; font-weight: 700; }
-@media (max-width: 640px) {
-  .chart-expert .axis { font-size: 13px; }
-  .chart-expert .time { font-size: 11px; }
-  .chart-expert .last-text { font-size: 13px; }
-  .chart-expert .level-label { font-size: 10.5px; }
-}
-
-
-/* Four-times numeric emphasis for the live chart and recorded trade figures. */
-.chart-expert .axis { font-size: 56px; font-weight: 900; }
-.chart-expert .last-text { font-size: 56px; font-weight: 950; }
-.chart-expert .level-label { font-size: 34px; font-weight: 900; }
-.chart-expert .manual-entry-label { font-size: 30px; font-weight: 900; }
-.chart-expert .trade-marker-text { font-size: 25px; font-weight: 950; }
-.chart-expert .last-tag { rx: 8; }
-.chart-expert .last-price { stroke-width: 2.2; }
-.chart-expert .trade-marker-tag { stroke-width: 2.4; }
+.chart-expert .manual-chart-trade .manual-entry-line { stroke-width: 1.4; }
+.chart-expert .trade-marker-stem { stroke-width: 1.7; opacity: .95; }
+.chart-expert .trade-marker-arrow { stroke-width: 1.3; }
+.chart-expert .trade-marker.buy .trade-marker-stem, .chart-expert .trade-marker.buy .trade-marker-arrow { stroke: #20d99a; fill: #20d99a; }
+.chart-expert .trade-marker.sell .trade-marker-stem, .chart-expert .trade-marker.sell .trade-marker-arrow { stroke: #ff5474; fill: #ff5474; }
+.chart-expert .trade-marker-tag { fill: rgba(5,13,23,.94); stroke-width: 1.2; }
+.chart-expert .trade-marker.buy .trade-marker-tag { stroke: #20d99a; }
+.chart-expert .trade-marker.sell .trade-marker-tag { stroke: #ff5474; }
+.chart-expert .trade-marker-text { font: 750 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #f5f8ff; }
 @media (max-width: 900px) {
-  .chart-expert .axis { font-size: 40px; }
-  .chart-expert .last-text { font-size: 42px; }
-  .chart-expert .level-label { font-size: 26px; }
-  .chart-expert .manual-entry-label { font-size: 24px; }
-  .chart-expert .trade-marker-text { font-size: 20px; }
+  .chart-expert .axis { font-size: 11px; }
+  .chart-expert .last-text { font-size: 15px; }
+  .chart-expert .level-label { font-size: 9px; }
 }
 @media (max-width: 640px) {
-  .chart-expert .axis { font-size: 28px; }
-  .chart-expert .last-text { font-size: 30px; }
-  .chart-expert .level-label { font-size: 18px; }
-  .chart-expert .manual-entry-label { font-size: 18px; }
-  .chart-expert .trade-marker-text { font-size: 15px; }
-}
-
-/* OHLC price bars: thin high-low stem, open tick to the left, close tick to the right. */
-.chart-expert .ohlc-bar line {
-  fill: none;
-  stroke-width: 2.6;
-  stroke-linecap: square;
-  opacity: 1;
-}
-.chart-expert .ohlc-bar.up line {
-  stroke: #12d7a0;
-}
-.chart-expert .ohlc-bar.down line {
-  stroke: #ff3f78;
-}
-.chart-expert .ohlc-bar.live line {
-  stroke-width: 3.2;
-  filter: drop-shadow(0 0 2px currentColor);
-}
-.chart-expert .ohlc-bar .ohlc-open,
-.chart-expert .ohlc-bar .ohlc-close {
-  stroke-width: 3.1;
-}
-@media (max-width: 640px) {
-  .chart-expert .ohlc-bar line { stroke-width: 2.2; }
-  .chart-expert .ohlc-bar .ohlc-open,
-  .chart-expert .ohlc-bar .ohlc-close { stroke-width: 2.7; }
+  .chart-expert .axis { font-size: 9px; }
+  .chart-expert .time { font-size: 9px; }
+  .chart-expert .last-text { font-size: 12px; }
+  .chart-expert .chart-live-caption, .chart-expert .chart-axis-caption, .chart-expert .chart-interval { font-size: 8px; }
+  .chart-expert .ohlc-bar line { stroke-width: 1.8; }
+  .chart-expert .ohlc-bar .ohlc-open, .chart-expert .ohlc-bar .ohlc-close { stroke-width: 2; }
+  .chart-expert .trade-marker-text { font-size: 8px; }
 }
