@@ -107,3 +107,33 @@
   .chart-expert .last-text { font-size: 13px; }
   .chart-expert .level-label { font-size: 10.5px; }
 }
+
+
+/* Faster, brighter candle treatment: crisp bodies, luminous wicks, stronger live bar. */
+.chart-expert .candle line {
+  stroke-width: 2.15;
+  stroke-linecap: round;
+  opacity: .98;
+}
+.chart-expert .candle rect.candle-body {
+  rx: 3;
+  stroke-width: 1.25;
+  transition: y .08s linear, height .08s linear;
+}
+.chart-expert .candle.up rect.candle-body {
+  fill: url(#candle-up-fill);
+  stroke: #8dffd0;
+  filter: drop-shadow(0 0 3px rgba(39, 230, 154, .28));
+}
+.chart-expert .candle.down rect.candle-body {
+  fill: url(#candle-down-fill);
+  stroke: #ff9baa;
+  filter: drop-shadow(0 0 3px rgba(255, 80, 108, .28));
+}
+.chart-expert .candle.live rect.candle-body {
+  stroke-width: 1.8;
+  filter: url(#chart-candle-glow);
+}
+.chart-expert .candle.live line {
+  stroke-width: 2.6;
+}
