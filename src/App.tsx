@@ -247,7 +247,7 @@ export default function App() {
       </header>
       <div className="feed-note">
         <span className={`chip ${health === 'error' ? 'day-stop' : health === 'healthy' ? 'good' : 'cool'}`}><i className={`dot ${health === 'healthy' ? 'on' : 'off'}`} />{note}</span>
-        <span className="chip price"><span className="lbl">SOL / USDC</span><b>{health === 'error' ? 'stale · feed down' : price > 0 ? price.toFixed(5) : 'waiting for DEX quote'}</b></span>
+        <span className="chip price"><span className="lbl token-pair"><i className="token-logo sol" aria-hidden="true" /> SOL / <i className="token-logo usdc" aria-hidden="true" /> USDC</span><b>{health === 'error' ? 'stale · feed down' : price > 0 ? price.toFixed(5) : 'waiting for DEX quote'}</b></span>
         {market && <span className="chip"><span className="lbl">pool liquidity</span><b>${market.liquidityUsd.toLocaleString(undefined, { maximumFractionDigits: 0 })}</b></span>}
         {market && <span className="chip"><span className="lbl">24h volume</span><b>${market.volume24hUsd.toLocaleString(undefined, { maximumFractionDigits: 0 })}</b></span>}
         {stats.dayLossLimitUsd > 0 && <span className={`chip ${stats.dayBlocked ? 'day-stop' : dayGood ? 'good' : ''}`}><span className="lbl">day P&amp;L</span><b>{stats.dayPnlUsd >= 0 ? '+' : '−'}${Math.abs(stats.dayPnlUsd).toFixed(2)}</b><span className="lbl">limit −${stats.dayLossLimitUsd.toFixed(0)}{stats.dayBlocked ? ' · buys blocked' : ''}</span></span>}
@@ -261,7 +261,7 @@ export default function App() {
       <div className="terminal-workspace" id="market">
         <main className="terminal-main">
           <section className="panel chart-panel terminal-chart">
-            <div className="panel-head"><div><h2>SOL / USDC · Live market</h2><p className="muted small">OHLC price bars · live DEX quotes · paper fills</p></div><div className="legend"><span><i className="sw buy" /> buy</span><span><i className="sw sell" /> sell</span><span><i className="sw mark" /> trade</span></div></div>
+            <div className="panel-head"><div><h2><span className="token-pair"><i className="token-logo sol" aria-hidden="true" /> SOL / <i className="token-logo usdc" aria-hidden="true" /> USDC</span> · Live market</h2><p className="muted small">OHLC price bars · live DEX quotes · paper fills</p></div><div className="legend"><span><i className="sw buy" /> buy</span><span><i className="sw sell" /> sell</span><span><i className="sw mark" /> trade</span></div></div>
             {health === 'error' && engine.candles.length === 0
               ? <p className="muted small">Chart waits for a valid Solana DEX quote. No synthetic market is substituted.</p>
               : <Chart candles={engine.candles} current={engine.liveCandle} trades={engine.trades} manualTrades={manualBook.trades} price={price} candleSec={cfg.candleSec} gridLevels={cfg.gridLevels} gridStepBps={cfg.gridStepBps} />}
