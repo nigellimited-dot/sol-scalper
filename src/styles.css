@@ -964,3 +964,17 @@ h1 { font-size: 21px; font-weight: 750; letter-spacing: -.6px; }
   .terminal-chart { padding: 10px; }
   .panel { padding: 12px; }
 }
+
+/* Recognizable token marks wherever the SOL/USDC pair is displayed. */
+.token-pair { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.token-logo { position: relative; display: inline-flex; flex: none; width: 16px; height: 16px; vertical-align: -3px; border-radius: 50%; }
+.token-logo.sol { background: linear-gradient(140deg, #9945ff 0%, #6f74ed 48%, #14f195 100%); }
+.token-logo.sol::before {
+  content: ''; position: absolute; left: 3px; top: 4px; width: 10px; height: 2px;
+  background: #07111b; transform: skewX(-24deg); box-shadow: 0 3px 0 #07111b, 0 6px 0 #07111b;
+}
+.token-logo.usdc { background: #2775ca; border: 1px solid #78b9ff; }
+.token-logo.usdc::before { content: '$'; color: #fff; font: 800 11px/14px Arial, sans-serif; margin: auto; }
+.terminal-chart .panel-head h2 .token-logo { width: 17px; height: 17px; }
+.terminal-stats .stat-label .token-logo { margin-right: 3px; }
+.feed-note .token-pair { gap: 4px; }
