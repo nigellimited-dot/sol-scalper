@@ -88,9 +88,9 @@ describe('historical DEX replay', () => {
       return {
         timestamp,
         open: 100,
-        high: isSignalBar ? 101.2 : 100,
-        low: 100,
-        close: isSignalBar ? 101.2 : 100,
+        high: 100,
+        low: isSignalBar ? 98.8 : 100,
+        close: isSignalBar ? 98.8 : 100,
         volume: 1000,
       };
     });

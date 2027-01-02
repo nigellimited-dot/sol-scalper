@@ -45,7 +45,7 @@ export function StrategyActivity(props: Props) {
           ? `New buys paused for ${cooldownLeft} more candle(s) after a stop loss.`
           : positionUsd >= cfg.maxPositionUsd
             ? 'Position limit reached. No additional buy is allowed.'
-            : `Last closed candle: ${lastCandleMoveBps >= 0 ? '+' : ''}${lastCandleMoveBps.toFixed(1)} bps. Needs at least ±${requiredMove.toFixed(1)} bps after estimated round-trip costs; waiting for a qualifying candle close (${cfg.confirmCandles} confirmation candle(s) configured).`;
+            : `Last closed candle: ${lastCandleMoveBps >= 0 ? '+' : ''}${lastCandleMoveBps.toFixed(1)} bps. Dip entry needs ≤−${requiredMove.toFixed(1)} bps; recovery exit needs ≥+${requiredMove.toFixed(1)} bps after estimated costs. Waiting for a qualifying close (${cfg.confirmCandles} confirmation candle(s)).`;
 
   const gridMessage = !cfg.gridEnabled
     ? 'Grid strategy is switched off.'
