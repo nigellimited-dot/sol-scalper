@@ -92,17 +92,11 @@ export function Chart({ candles, current, trades, manualTrades, price, candleSec
 
   return (
     <svg className="chart chart-expert" viewBox={`0 0 ${W} ${H}`} role="img"
-      aria-label="SOL/USDC live candlestick chart with a smoothly moving price marker">
+      aria-label="SOL/USDC live OHLC bar chart with a smoothly moving price marker">
       <defs>
         <linearGradient id="chart-live-tag" x1="0" x2="1" y1="0" y2="1">
           <stop offset="0%" stopColor="#315d9b" /><stop offset="100%" stopColor="#1b3154" />
         </linearGradient>
-        <linearGradient id="candle-up-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#8bffd0" /><stop offset="100%" stopColor="#13b978" /></linearGradient>
-        <linearGradient id="candle-down-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#ffb0ba" /><stop offset="100%" stopColor="#dc3655" /></linearGradient>
-        <filter id="chart-candle-glow" x="-80%" y="-80%" width="260%" height="260%">
-          <feGaussianBlur stdDeviation="2.2" result="blur" />
-          <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-        </filter>
       </defs>
       <rect className="axis-gutter" x={W - PAD.right + 1} y={PAD.top - 8} width={PAD.right - 1} height={innerH + 16} />
       {ticks.map((value) => (
@@ -121,14 +115,14 @@ export function Chart({ candles, current, trades, manualTrades, price, candleSec
       ))}
       {view.map((candle, index) => {
         const up = candle.close >= candle.open;
-        const bodyTop = y(Math.max(candle.open, candle.close));
-        const bodyHeight = Math.max(Math.abs(y(candle.open) - y(candle.close)), 2.5);
-        const bodyWidth = Math.max(Math.min(step * 0.82, 19), 4);
+        const centerX = xAt(index);
+        const tickWidth = Math.max(Math.min(step * 0.34, 8), 3);
         const live = Boolean(visualCurrent && index === view.length - 1);
         return (
-          <g key={candle.ts} className={`candle ${up ? 'up' : 'down'} ${live ? 'live' : ''}`}>
-            <line x1={xAt(index)} x2={xAt(index)} y1={y(candle.high)} y2={y(candle.low)} />
-            <rect className="candle-body" x={xAt(index) - bodyWidth / 2} y={bodyTop} width={bodyWidth} height={bodyHeight} />
+          <g key={candle.ts} className={`candle ohlc-bar ${up ? 'up' : 'down'} ${live ? 'live' : ''}`}>
+            <line className="ohlc-range" x1={centerX} x2={centerX} y1={y(candle.high)} y2={y(candle.low)} />
+            <line className="ohlc-open" x1={centerX - tickWidth} x2={centerX} y1={y(candle.open)} y2={y(candle.open)} />
+            <line className="ohlc-close" x1={centerX} x2={centerX + tickWidth} y1={y(candle.close)} y2={y(candle.close)} />
           </g>
         );
       })}
