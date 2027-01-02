@@ -118,7 +118,7 @@ export function ManualTradePanel(props: Props) {
           return (
             <div className="manual-trade-row" key={trade.id}>
               <div><b className={trade.side}>{trade.side.toUpperCase()}</b><span>{money(trade.stakeUsd)} stake · {durationLabel(trade)}</span></div>
-              <div><span>Entry price</span><b>{'
+              <div><span>Entry price</span><b>{'$' + trade.entryPrice.toFixed(3)}</b></div>
               <div className="manual-countdown-cell"><span>{remaining > 0 ? 'TIME LEFT' : 'EXPIRED · WAITING FOR FRESH QUOTE'}</span><b className="manual-countdown">{remaining > 0 ? countdown(remaining) : '00:00'}</b></div>
               <div><span>Estimated P&amp;L</span><b className={pnl === null ? '' : pnl >= 0 ? 'good' : 'bad'}>{pnl === null ? '—' : money(pnl)}</b></div>
             </div>
@@ -136,8 +136,8 @@ export function ManualTradePanel(props: Props) {
         </div>
         <div className="manual-result-details">
           <span>{latestSettled.side.toUpperCase()} · {durationLabel(latestSettled)}</span>
-          <span>Entry ${latestSettled.entryPrice.toFixed(3)}</span>
-          <span>Exit {'$' + (latestSettled.exitPrice ?? 0).toFixed(3)}</span>
+          <span>{'Entry $' + latestSettled.entryPrice.toFixed(3)}</span>
+          <span>{'Exit $' + (latestSettled.exitPrice ?? 0).toFixed(3)}</span>
         </div>
       </div>}
       {settledTrades.length > 0 && <div className="manual-history">
@@ -148,35 +148,13 @@ export function ManualTradePanel(props: Props) {
             <div className="manual-history-row" key={trade.id}>
               <b className={'manual-outcome ' + result.toLowerCase()}>{result}</b>
               <span>{trade.side.toUpperCase()} · {durationLabel(trade)}</span>
-              <span>${trade.entryPrice.toFixed(3)} → {'$' + (trade.exitPrice ?? 0).toFixed(3)}</span>
+              <span>{'$' + trade.entryPrice.toFixed(3)} → {'$' + (trade.exitPrice ?? 0).toFixed(3)}</span>
               <b className={(trade.pnlUsd ?? 0) >= 0 ? 'good' : 'bad'}>{(trade.pnlUsd ?? 0) >= 0 ? 'PROFIT ' : 'LOSS '}{money(trade.pnlUsd ?? 0)}</b>
             </div>
           );
         })}
       </div>}
       <p className="manual-disclaimer">Paper simulation only. 1× directional exposure; fees and slippage are deducted. Results use the first fresh DEX quote at or after expiry, not a guaranteed fixed payout.</p>
-    </section>
-  );
-}
- + trade.entryPrice.toFixed(3)}</b></div>
-              <div><span>{remaining > 0 ? 'Expires in' : 'Awaiting quote'}</span><b>{remaining > 0 ? countdown(remaining) : '—'}</b></div>
-              <div><span>Open P&amp;L</span><b className={pnl === null ? '' : pnl >= 0 ? 'good' : 'bad'}>{pnl === null ? '—' : money(pnl)}</b></div>
-            </div>
-          );
-        })}
-      </div>
-      {settledTrades.length > 0 && <div className="manual-history">
-        <div className="manual-list-head"><strong>Recent settled</strong><span>latest 6</span></div>
-        {settledTrades.map(trade => (
-          <div className="manual-history-row" key={trade.id}>
-            <span className={trade.side}>{trade.side.toUpperCase()}</span>
-            <span>{countdown(trade.expiresAt - trade.openedAt)}</span>
-            <span>{money(trade.stakeUsd)}</span>
-            <b className={(trade.pnlUsd ?? 0) >= 0 ? 'good' : 'bad'}>{money(trade.pnlUsd ?? 0)}</b>
-          </div>
-        ))}
-      </div>}
-      <p className="manual-disclaimer">Paper simulation only. 1× directional exposure; fees and slippage are deducted. This is not a fixed-payout binary option.</p>
     </section>
   );
 }
