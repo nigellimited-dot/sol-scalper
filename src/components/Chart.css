@@ -1,0 +1,109 @@
+/* Larger, high-contrast ExpertOption-inspired chart presentation. */
+.chart-expert {
+  background: linear-gradient(180deg, #0b1421 0%, #080e17 100%);
+  border-color: #24354b;
+  border-radius: 12px;
+}
+.chart-expert .axis-gutter {
+  fill: rgba(16, 27, 43, .94);
+  stroke: #26384f;
+  stroke-width: 1;
+}
+.chart-expert .gridline {
+  stroke: #233247;
+  stroke-width: 1.15;
+  opacity: .9;
+}
+.chart-expert .axis {
+  fill: #d6e1f1;
+  font: 700 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: #0b1421;
+  stroke-width: 2px;
+  stroke-linejoin: round;
+}
+.chart-expert .time {
+  fill: #a5b6cc;
+  font: 600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+.chart-expert .chart-live-caption,
+.chart-expert .chart-axis-caption,
+.chart-expert .chart-interval {
+  fill: #9fb2cb;
+  font: 700 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: .08em;
+}
+.chart-expert .chart-live-caption { fill: #6ee7ae; }
+.chart-expert .chart-interval { fill: #72869f; font-weight: 600; letter-spacing: .02em; }
+.chart-expert .level {
+  stroke-width: 1.35;
+  stroke-dasharray: 5 5;
+  opacity: .72;
+}
+.chart-expert .level-label {
+  font: 700 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  paint-order: stroke;
+  stroke: #080e17;
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+.chart-expert .candle line { stroke-width: 1.8; }
+.chart-expert .candle rect {
+  rx: 1.8;
+  stroke-width: 1.5;
+  transition: y .12s linear, height .12s linear;
+}
+.chart-expert .candle.up line,
+.chart-expert .candle.up rect {
+  stroke: #35e69a;
+  fill: rgba(39, 213, 139, .72);
+}
+.chart-expert .candle.down line,
+.chart-expert .candle.down rect {
+  stroke: #ff6476;
+  fill: rgba(238, 72, 94, .72);
+}
+.chart-expert .candle.live rect {
+  filter: url(#chart-candle-glow);
+  stroke-width: 2;
+}
+.chart-expert .last-price {
+  stroke: #d5e3ff;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+  opacity: .95;
+}
+.chart-expert .last-tag {
+  fill: url(#chart-live-tag);
+  stroke: #8db5ff;
+  stroke-width: 1.5;
+  rx: 6;
+}
+.chart-expert .last-text {
+  fill: #fff;
+  font: 800 14px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+  paint-order: stroke;
+  stroke: rgba(15, 29, 49, .45);
+  stroke-width: 1px;
+}
+.chart-expert .last-pulse {
+  fill: #f5f8ff;
+  stroke: #83b0ff;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 5px rgba(131, 176, 255, .95));
+}
+.chart-expert .fill circle { stroke-width: 1.7; }
+.chart-expert .manual-entry-label {
+  fill: #f0f5ff;
+  font: 700 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  stroke-width: 3.5px;
+}
+.chart-expert .manual-chart-trade .manual-entry-line { stroke-width: 1.6; }
+@media (max-width: 640px) {
+  .chart-expert .axis { font-size: 13px; }
+  .chart-expert .time { font-size: 11px; }
+  .chart-expert .last-text { font-size: 13px; }
+  .chart-expert .level-label { font-size: 10.5px; }
+}
