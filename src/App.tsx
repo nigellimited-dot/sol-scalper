@@ -13,6 +13,7 @@ import { GridLadder } from './components/GridLadder';
 import { TradeLog } from './components/TradeLog';
 import { BacktestPanel } from './components/BacktestPanel';
 import { TelemetryPanel } from './components/TelemetryPanel';
+import { StrategyActivity } from './components/StrategyActivity';
 
 type FeedHealth = 'connecting' | 'healthy' | 'error';
 
@@ -247,6 +248,7 @@ export default function App() {
         {stats.cooldownLeft > 0 && <span className="chip cool">stop-loss pause: {stats.cooldownLeft} candle(s)</span>}
       </div>
       <StatsBar stats={stats} />
+      <StrategyActivity cfg={cfg} running={running} health={health} price={price} grid={engine.grid} lastCandleMoveBps={engine.lastCandleMoveBps} roundTripBps={engine.roundTripBps} dayBlocked={stats.dayBlocked} cooldownLeft={stats.cooldownLeft} positionUsd={stats.positionUsd} latestTrade={engine.trades[0]} />
       <div className="layout">
         <div className="col">
           <section className="panel chart-panel">
