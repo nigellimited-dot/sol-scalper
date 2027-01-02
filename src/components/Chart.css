@@ -205,3 +205,30 @@
   .chart-expert .manual-entry-label { font-size: 18px; }
   .chart-expert .trade-marker-text { font-size: 15px; }
 }
+
+/* OHLC price bars: thin high-low stem, open tick to the left, close tick to the right. */
+.chart-expert .ohlc-bar line {
+  fill: none;
+  stroke-width: 2.6;
+  stroke-linecap: square;
+  opacity: 1;
+}
+.chart-expert .ohlc-bar.up line {
+  stroke: #12d7a0;
+}
+.chart-expert .ohlc-bar.down line {
+  stroke: #ff3f78;
+}
+.chart-expert .ohlc-bar.live line {
+  stroke-width: 3.2;
+  filter: drop-shadow(0 0 2px currentColor);
+}
+.chart-expert .ohlc-bar .ohlc-open,
+.chart-expert .ohlc-bar .ohlc-close {
+  stroke-width: 3.1;
+}
+@media (max-width: 640px) {
+  .chart-expert .ohlc-bar line { stroke-width: 2.2; }
+  .chart-expert .ohlc-bar .ohlc-open,
+  .chart-expert .ohlc-bar .ohlc-close { stroke-width: 2.7; }
+}
