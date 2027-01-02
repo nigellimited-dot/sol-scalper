@@ -15,7 +15,7 @@ import { BacktestPanel } from './components/BacktestPanel';
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { StrategyActivity } from './components/StrategyActivity';
 import { ManualTradePanel } from './components/ManualTradePanel';
-import { clearManualBook, emptyManualBook, loadManualBook, saveManualBook, settleExpiredManualTrades, type ManualBook } from './lib/manual';
+import { clearManualBook, emptyManualBook, loadManualBook, saveManualBook, type ManualBook } from './lib/manual';
 
 type FeedHealth = 'connecting' | 'healthy' | 'error';
 
@@ -33,7 +33,6 @@ export default function App() {
   const [historicalLoading, setHistoricalLoading] = useState(false);
   const [telemetryEvents, setTelemetryEvents] = useState<TelemetryEvent[]>(readTelemetry);
   const [manualBook, setManualBook] = useState<ManualBook>(() => loadManualBook());
-  const [clockNow, setClockNow] = useState(() => Date.now());
   const engineRef = useRef(initialSession?.engine ?? new TradingEngine(cfg));
   const busy = useRef(false);
   // A restored session must rebase on its first fresh quote; never trade across an unseen page-offline gap.
@@ -231,20 +230,7 @@ export default function App() {
   const price = engine.lastPrice;
   const dayGood = stats.dayPnlUsd >= 0;
 
-  useEffect(() => {
-    const timer = window.setInterval(() => setClockNow(Date.now()), 250);
-    return () => window.clearInterval(timer);
-  }, []);
-
   useEffect(() => { saveManualBook(manualBook); }, [manualBook]);
-
-  // Timed manual positions settle only against a fresh DEX quote. If the feed is
-  // down at expiry, keep them open and wait for the next verified observation.
-  useEffect(() => {
-    if (health !== 'healthy' || price <= 0) return;
-    const next = settleExpiredManualTrades(manualBook, price, clockNow, cfg.feeBps, cfg.slippageBps);
-    if (next !== manualBook) setManualBook(next);
-  }, [clockNow, health, price, manualBook, cfg.feeBps, cfg.slippageBps]);
 
   return (
     <div className="app">
@@ -284,7 +270,7 @@ export default function App() {
           </section>
         </div>
         <div className="col">
-          <ManualTradePanel book={manualBook} price={price} health={health} running={running} dayBlocked={stats.dayBlocked} maxOpenStakeUsd={cfg.maxPositionUsd} feeBps={cfg.feeBps} slippageBps={cfg.slippageBps} now={clockNow} onChange={setManualBook} />
+          <ManualTradePanel book={manualBook} price={price} health={health} running={running} dayBlocked={stats.dayBlocked} maxOpenStakeUsd={cfg.maxPositionUsd} feeBps={cfg.feeBps} slippageBps={cfg.slippageBps} onChange={setManualBook} />
           <section className="panel">
             <div className="panel-head"><h2>Strategy settings</h2><span className="muted small">strategies run independently</span></div>
             <ConfigPanel cfg={cfg} onChange={changeConfig} />
