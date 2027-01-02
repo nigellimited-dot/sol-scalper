@@ -250,7 +250,7 @@ describe('fees in the rules', () => {
     expect(engine.trades).toHaveLength(0);
 
     engine.onTick(T0 + 32_000, 99.6);
-    engine.onTick(T0 + 60_000, 98.8); // -80 bps inside the next candle
+    engine.onTick(T0 + 59_000, 98.8); // -80 bps inside the next candle
     engine.onTick(T0 + 61_000, 98.8);
     expect(engine.trades).toHaveLength(1);
     expect(engine.trades[0].side).toBe('buy');
@@ -459,10 +459,10 @@ describe('cooldown signal boundary', () => {
     const engine = new TradingEngine(cfg, 1000);
     engine.start(T0, 100);
     engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, 100.5);
-    engine.onTick(T0 + 31_000, 100.5); // momentum buy
+    engine.onTick(T0 + 2000, 99.5);
+    engine.onTick(T0 + 31_000, 99.5); // dip-entry buy
     expect(engine.sol).toBeGreaterThan(0);
-    engine.onTick(T0 + 32_000, 99); // stop loss; two full candles paused
+    engine.onTick(T0 + 32_000, 98.4); // stop loss; two full candles paused
     expect(engine.cooldownLeft).toBe(2);
     engine.onTick(T0 + 60_000, 101.2);
     engine.onTick(T0 + 61_000, 101.2); // first paused candle closes
@@ -476,8 +476,8 @@ describe('cooldown signal boundary', () => {
     engine.onTick(T0 + 121_000, 103.5);
     expect(engine.trades).toHaveLength(2);
     engine.onTick(T0 + 150_000, 103.5); // closes a flat candle and opens another
-    engine.onTick(T0 + 160_000, 104.5); // rise inside the new candle
-    engine.onTick(T0 + 180_000, 104.5); // closes it; cooldown has ended
+    engine.onTick(T0 + 160_000, 102.4); // dip inside the new candle
+    engine.onTick(T0 + 180_000, 102.4); // closes it; cooldown has ended
     expect(engine.trades).toHaveLength(3);
     expect(engine.trades[0].side).toBe('buy');
   });
@@ -582,18 +582,18 @@ describe('dashboard-visible momentum thresholds', () => {
     );
     engine.start(T0, 100);
 
-    // Each closed candle rises 70 bps, clearing the 61 bps net-cost threshold.
+    // Each closed candle falls 70 bps, clearing the 61 bps net-cost threshold.
     engine.onTick(T0 + 1000, 100);
-    engine.onTick(T0 + 2000, 100.7);
-    engine.onTick(T0 + 31_000, 100.7);
+    engine.onTick(T0 + 2000, 99.3);
+    engine.onTick(T0 + 31_000, 99.3);
     expect(engine.trades).toHaveLength(0);
 
-    engine.onTick(T0 + 32_000, 101.4);
-    engine.onTick(T0 + 61_000, 101.4);
+    engine.onTick(T0 + 32_000, 98.6);
+    engine.onTick(T0 + 61_000, 98.6);
     expect(engine.trades).toHaveLength(0);
 
-    engine.onTick(T0 + 62_000, 102.1);
-    engine.onTick(T0 + 91_000, 102.1);
+    engine.onTick(T0 + 62_000, 97.9);
+    engine.onTick(T0 + 91_000, 97.9);
 
     expect(engine.trades).toHaveLength(1);
     expect(engine.trades[0].side).toBe('buy');
