@@ -272,7 +272,7 @@ export default function App() {
           </section>
           <div className="terminal-activity" id="strategies">
             <StrategyActivity cfg={cfg} running={running} health={health} price={price} grid={engine.grid} lastCandleMoveBps={engine.lastCandleMoveBps} roundTripBps={engine.roundTripBps} dayBlocked={stats.dayBlocked} cooldownLeft={stats.cooldownLeft} positionUsd={stats.positionUsd} latestTrade={engine.trades[0]} />
-          </section>
+          </div>
           <section className="panel terminal-fills" id="positions">
             <div className="panel-head"><div><h2>Automated paper fills</h2><p className="muted small">Strategy execution ledger</p></div><span className="muted small">{stats.trades} total</span></div>
             <TradeLog trades={engine.trades} />
