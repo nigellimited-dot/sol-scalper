@@ -281,7 +281,7 @@ export default function App() {
         <aside className="terminal-sidebar">
           <div id="positions"><ManualTradePanel book={manualBook} price={price} health={health} running={running} dayBlocked={stats.dayBlocked} maxOpenStakeUsd={cfg.maxPositionUsd} feeBps={cfg.feeBps} slippageBps={cfg.slippageBps} onChange={setManualBook} /></div>
           <section className="panel terminal-settings">
-            <div className="panel-head"><div><h2>Strategy controls</h2><p className="muted small">Grid and momentum operate independently</p></div></div>
+            <div className="panel-head"><div><h2>Strategy settings</h2><p className="muted small">Grid and momentum operate independently</p></div></div>
             <ConfigPanel cfg={cfg} onChange={changeConfig} />
           </section>
         </aside>
