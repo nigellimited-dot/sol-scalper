@@ -69,3 +69,33 @@ describe('timed manual paper trades', () => {
     expect(restored.trades).toEqual(settled.trades);
   });
 });
+
+describe('manual limit orders', () => {
+  it('fills BUY below and SELL above the requested limit only when adjusted fill respects it', async () => {
+    const { placeManualLimitOrder, processManualLimitOrders } = await import('./manual');
+    const buy = placeManualLimitOrder(emptyManualBook(), 'buy', 20, 30, 100, 1000, 8, 10, 300);
+    expect(processManualLimitOrders(buy, 100.05, 2000, 10)).toBe(buy);
+    const filledBuy = processManualLimitOrders(buy, 99.8, 3000, 10);
+    expect(filledBuy.trades[0]).toMatchObject({ status: 'open', openedAt: 3000, expiresAt: 33000 });
+    expect(filledBuy.trades[0].entryPrice).toBeCloseTo(99.8998, 5);
+    const sell = placeManualLimitOrder(emptyManualBook(), 'sell', 20, 15, 100, 1000, 8, 10, 300);
+    expect(processManualLimitOrders(sell, 99.99, 2000, 10)).toBe(sell);
+    expect(processManualLimitOrders(sell, 100.2, 3000, 10).trades[0].status).toBe('open');
+  });
+  it('cancels pending orders and refunds the reserved stake once', async () => {
+    const { placeManualLimitOrder, cancelManualLimitOrder } = await import('./manual');
+    const pending = placeManualLimitOrder(emptyManualBook(), 'buy', 35, 30, 100, 1000, 8, 10, 300);
+    const cancelled = cancelManualLimitOrder(pending, pending.trades[0].id);
+    expect(cancelled.balanceUsd).toBe(1000);
+    expect(cancelled.trades[0].status).toBe('cancelled');
+    expect(cancelManualLimitOrder(cancelled, pending.trades[0].id)).toBe(cancelled);
+  });
+  it('counts pending stake against exposure and persists pending orders', async () => {
+    const { placeManualLimitOrder } = await import('./manual');
+    const storage = memoryStorage();
+    const first = placeManualLimitOrder(emptyManualBook(), 'buy', 200, 30, 100, 1000, 8, 10, 300);
+    expect(placeManualLimitOrder(first, 'sell', 150, 30, 100, 1001, 8, 10, 300)).toBe(first);
+    saveManualBook(first, storage);
+    expect(loadManualBook(storage)).toEqual(first);
+  });
+});

@@ -1,160 +1,44 @@
 import { useEffect, useState } from 'react';
-import { estimateManualPnl, openManualTrade, settleExpiredManualTrades, type ManualBook, type ManualTrade } from '../lib/manual';
-
-interface Props {
-  book: ManualBook;
-  price: number;
-  health: 'connecting' | 'healthy' | 'error';
-  running: boolean;
-  dayBlocked: boolean;
-  maxOpenStakeUsd: number;
-  feeBps: number;
-  slippageBps: number;
-  onChange: (book: ManualBook) => void;
-}
-
-function money(value: number): string {
-  return (value < 0 ? '−' : '') + '$' + Math.abs(value).toFixed(2);
-}
-function countdown(ms: number): string {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-}
-function outcome(trade: ManualTrade): 'WIN' | 'LOSS' | 'EVEN' {
-  return (trade.pnlUsd ?? 0) > 0.000001 ? 'WIN' : (trade.pnlUsd ?? 0) < -0.000001 ? 'LOSS' : 'EVEN';
-}
-function durationLabel(trade: ManualTrade): string {
-  const seconds = Math.round((trade.expiresAt - trade.openedAt) / 1000);
-  return seconds < 60 ? seconds + ' sec' : (seconds / 60) + ' min';
-}
-
-export function ManualTradePanel(props: Props) {
-  const { book, price, health, running, dayBlocked, maxOpenStakeUsd, feeBps, slippageBps, onChange } = props;
-  const [now, setNow] = useState(() => Date.now());
-  const [stake, setStake] = useState(10);
-  const [duration, setDuration] = useState(30);
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), 250);
-    return () => window.clearInterval(timer);
-  }, []);
-
-  useEffect(() => {
-    if (health !== 'healthy' || price <= 0) return;
-    const next = settleExpiredManualTrades(book, price, now, feeBps, slippageBps);
-    if (next !== book) onChange(next);
-  }, [now, health, price, book, feeBps, slippageBps, onChange]);
-
-  const openTrades = book.trades.filter(trade => trade.status === 'open');
-  const settledTrades = book.trades.filter(trade => trade.status === 'settled').slice(0, 6);
-  const latestSettled = settledTrades[0];
-  const openStake = openTrades.reduce((sum, trade) => sum + trade.stakeUsd, 0);
-  const openPnl = health === 'healthy' ? openTrades.reduce((sum, trade) => sum + estimateManualPnl(trade, price, feeBps, slippageBps), 0) : null;
-  const realizedPnl = book.trades.filter(trade => trade.status === 'settled').reduce((sum, trade) => sum + (trade.pnlUsd ?? 0), 0);
-  const ready = health === 'healthy' && running && price > 0 && !dayBlocked
-    && stake >= 5 && stake <= 200 && stake <= book.balanceUsd
-    && openStake + stake <= maxOpenStakeUsd;
-  const blockReason = !running ? 'Resume the market feed to place a timed paper trade.'
-    : health !== 'healthy' || price <= 0 ? 'Waiting for a fresh SOL/USDC DEX quote.'
-    : dayBlocked ? 'Daily loss guard is active; new entries are blocked.'
-    : stake > book.balanceUsd ? 'Manual paper balance is too low for this stake.'
-    : openStake + stake > maxOpenStakeUsd ? 'Manual open-position limit reached.'
-    : null;
-
-  const enter = (side: 'buy' | 'sell') => {
-    if (!ready) return;
-    const next = openManualTrade(book, side, stake, duration, price, now, feeBps, slippageBps, maxOpenStakeUsd);
-    if (next !== book) onChange(next);
-  };
-
-  return (
-    <section className="panel manual-panel" aria-label="Manual timed paper trading">
-      <div className="panel-head">
-        <div><h2>Manual trading</h2><p className="muted small">Timed long / short · separate paper ledger</p></div>
-        <span className="manual-mode">MANUAL</span>
-      </div>
-      <div className="manual-balance-grid">
-        <div><span>Available balance</span><strong>{money(book.balanceUsd)}</strong></div>
-        <div><span>Open P&amp;L</span><strong className={openPnl === null ? '' : openPnl >= 0 ? 'good' : 'bad'}>{openPnl === null ? '—' : money(openPnl)}</strong></div>
-        <div><span>Realized P&amp;L</span><strong className={realizedPnl >= 0 ? 'good' : 'bad'}>{money(realizedPnl)}</strong></div>
-      </div>
-      <div className="manual-market-row">
-        <span>SOL / USDC</span><strong>{price > 0 && health === 'healthy' ? '$' + price.toFixed(5) : '—'}</strong>
-        <span className={health === 'healthy' && running ? 'good' : 'bad'}>{health === 'healthy' && running ? 'LIVE FEED' : 'FEED HELD'}</span>
-      </div>
-      <div className="manual-controls">
-        <label>Stake (USD)
-          <input aria-label="Manual stake in USD" type="number" min="5" max="200" step="5" value={stake}
-            onChange={event => setStake(Number(event.target.value))} />
-        </label>
-        <label>Trade duration
-          <select aria-label="Manual trade duration" value={duration} onChange={event => setDuration(Number(event.target.value))}>
-            <option value={15}>15 seconds</option>
-            <option value={30}>30 seconds</option>
-            <option value={60}>1 minute</option>
-            <option value={180}>3 minutes</option>
-            <option value={300}>5 minutes</option>
-          </select>
-        </label>
-      </div>
-      <div className="manual-preview">
-        <span>Entry price <b>{price > 0 && health === 'healthy' ? '$' + price.toFixed(5) : 'Waiting for feed'}</b></span>
-        <span>Expiry <b>{duration < 60 ? duration + ' sec' : (duration / 60) + ' min'}</b></span>
-        <span>Risk reserved <b>{money(stake)}</b></span>
-      </div>
-      <div className="manual-actions">
-        <button type="button" className="manual-buy" disabled={!ready} onClick={() => enter('buy')}>
-          <strong>BUY</strong><span>Long · price rises</span>
-        </button>
-        <button type="button" className="manual-sell" disabled={!ready} onClick={() => enter('sell')}>
-          <strong>SELL</strong><span>Short · price falls</span>
-        </button>
-      </div>
-      <p className="manual-note">{blockReason ?? 'Choose stake and expiry, then BUY or SELL. The on-screen timer counts down and the trade settles automatically at expiry on the next fresh DEX quote.'}</p>
-      <div className="manual-positions">
-        <div className="manual-list-head"><strong>Open positions</strong><span>{openTrades.length} active · {money(openStake)} reserved</span></div>
-        {openTrades.length === 0 ? <p className="muted small">No manual positions open.</p> : openTrades.map(trade => {
-          const pnl = health === 'healthy' ? estimateManualPnl(trade, price, feeBps, slippageBps) : null;
-          const remaining = trade.expiresAt - now;
-          return (
-            <div className="manual-trade-row" key={trade.id}>
-              <div><b className={trade.side}>{trade.side.toUpperCase()}</b><span>{money(trade.stakeUsd)} stake · {durationLabel(trade)}</span></div>
-              <div><span>Entry price</span><b>{'$' + trade.entryPrice.toFixed(5)}</b></div>
-              <div className="manual-countdown-cell"><span>{remaining > 0 ? 'TIME LEFT' : 'EXPIRED · WAITING FOR FRESH QUOTE'}</span><b className="manual-countdown">{remaining > 0 ? countdown(remaining) : '00:00'}</b></div>
-              <div><span>Estimated P&amp;L</span><b className={pnl === null ? '' : pnl >= 0 ? 'good' : 'bad'}>{pnl === null ? '—' : money(pnl)}</b></div>
-            </div>
-          );
-        })}
-      </div>
-      {latestSettled && <div className={'manual-result-card ' + outcome(latestSettled).toLowerCase()} role="status" aria-live="polite">
-        <div className="manual-result-top">
-          <span>{outcome(latestSettled) === 'WIN' ? 'TRADE WON' : outcome(latestSettled) === 'LOSS' ? 'TRADE LOST' : 'TRADE BREAK-EVEN'}</span>
-          <strong>{outcome(latestSettled)}</strong>
-        </div>
-        <div className="manual-result-amount">
-          <span>{(latestSettled.pnlUsd ?? 0) >= 0 ? 'PROFIT' : 'LOSS'}</span>
-          <b>{money(latestSettled.pnlUsd ?? 0)}</b>
-        </div>
-        <div className="manual-result-details">
-          <span>{latestSettled.side.toUpperCase()} · {durationLabel(latestSettled)}</span>
-          <span>{'Entry $' + latestSettled.entryPrice.toFixed(5)}</span>
-          <span>{'Exit $' + (latestSettled.exitPrice ?? 0).toFixed(5)}</span>
-        </div>
-      </div>}
-      {settledTrades.length > 0 && <div className="manual-history">
-        <div className="manual-list-head"><strong>Recent settled trades</strong><span>latest 6 · net P&amp;L after estimated costs</span></div>
-        {settledTrades.map(trade => {
-          const result = outcome(trade);
-          return (
-            <div className="manual-history-row" key={trade.id}>
-              <b className={'manual-outcome ' + result.toLowerCase()}>{result}</b>
-              <span>{trade.side.toUpperCase()} · {durationLabel(trade)}</span>
-              <span>{'$' + trade.entryPrice.toFixed(5)} → {'$' + (trade.exitPrice ?? 0).toFixed(5)}</span>
-              <b className={(trade.pnlUsd ?? 0) >= 0 ? 'good' : 'bad'}>{(trade.pnlUsd ?? 0) >= 0 ? 'PROFIT ' : 'LOSS '}{money(trade.pnlUsd ?? 0)}</b>
-            </div>
-          );
-        })}
-      </div>}
-      <p className="manual-disclaimer">Paper simulation only. 1× directional exposure; fees and slippage are deducted. Results use the first fresh DEX quote at or after expiry, not a guaranteed fixed payout.</p>
-    </section>
-  );
+import { cancelManualLimitOrder, estimateManualPnl, placeManualLimitOrder, processManualLimitOrders, settleExpiredManualTrades, type ManualBook, type ManualTrade } from '../lib/manual';
+interface Props { book: ManualBook; price: number; health: 'connecting'|'healthy'|'error'; running: boolean; dayBlocked: boolean; maxOpenStakeUsd: number; feeBps: number; slippageBps: number; onChange: (book: ManualBook) => void; }
+function money(v:number):string { return (v<0?'−':'')+'$'+Math.abs(v).toFixed(2); }
+function countdown(ms:number):string { const s=Math.max(0,Math.ceil(ms/1000)); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+function outcome(t:ManualTrade):'WIN'|'LOSS'|'EVEN' { return (t.pnlUsd??0)>0.000001?'WIN':(t.pnlUsd??0)<-0.000001?'LOSS':'EVEN'; }
+function durationLabel(t:ManualTrade):string { const s=t.durationSec??Math.round((t.expiresAt-t.openedAt)/1000); return s<60?s+' sec':(s/60)+' min'; }
+export function ManualTradePanel(p:Props) {
+ const {book,price,health,running,dayBlocked,maxOpenStakeUsd,feeBps,slippageBps,onChange}=p;
+ const [now,setNow]=useState(()=>Date.now()),[stake,setStake]=useState(10),[duration,setDuration]=useState(30),[buyLimit,setBuyLimit]=useState(''),[sellLimit,setSellLimit]=useState('');
+ useEffect(()=>{const timer=window.setInterval(()=>setNow(Date.now()),250);return()=>window.clearInterval(timer);},[]);
+ useEffect(()=>{if(price>0&&health==='healthy'){setBuyLimit(v=>v===''?price.toFixed(5):v);setSellLimit(v=>v===''?price.toFixed(5):v);}},[price,health]);
+ useEffect(()=>{if(health!=='healthy'||price<=0)return;let next=book;if(running&&!dayBlocked)next=processManualLimitOrders(next,price,now,slippageBps);next=settleExpiredManualTrades(next,price,now,feeBps,slippageBps);if(next!==book)onChange(next);},[now,health,price,book,feeBps,slippageBps,running,dayBlocked,onChange]);
+ const pending=book.trades.filter(t=>t.status==='pending'),opens=book.trades.filter(t=>t.status==='open'),settled=book.trades.filter(t=>t.status==='settled').slice(0,6),latest=settled[0];
+ const reserved=book.trades.filter(t=>t.status==='pending'||t.status==='open').reduce((s,t)=>s+t.stakeUsd,0),openStake=opens.reduce((s,t)=>s+t.stakeUsd,0);
+ const openPnl=health==='healthy'?opens.reduce((s,t)=>s+estimateManualPnl(t,price,feeBps,slippageBps),0):null;
+ const realized=book.trades.filter(t=>t.status==='settled').reduce((s,t)=>s+(t.pnlUsd??0),0);
+ const common=health==='healthy'&&running&&price>0&&!dayBlocked&&stake>=5&&stake<=200&&stake<=book.balanceUsd&&reserved+stake<=maxOpenStakeUsd;
+ const buy=Number(buyLimit),sell=Number(sellLimit),readyBuy=common&&Number.isFinite(buy)&&buy>0,readySell=common&&Number.isFinite(sell)&&sell>0;
+ const reason=!running?'Resume the market feed to place a limit order.':health!=='healthy'||price<=0?'Waiting for a fresh SOL/USDC DEX quote.':dayBlocked?'Daily loss guard is active; pending orders will not fill.':stake>book.balanceUsd?'Manual paper balance is too low.':reserved+stake>maxOpenStakeUsd?'Manual exposure limit reached.':null;
+ const place=(side:'buy'|'sell')=>{if(side==='buy'?!readyBuy:!readySell)return;const n=placeManualLimitOrder(book,side,stake,duration,side==='buy'?buy:sell,now,feeBps,slippageBps,maxOpenStakeUsd);if(n!==book)onChange(n);};
+ const cancel=(id:number)=>{const n=cancelManualLimitOrder(book,id);if(n!==book)onChange(n);};
+ return <section className="panel manual-panel" aria-label="Manual timed paper trading">
+  <div className="panel-head"><div><h2>Manual trading</h2><p className="muted small">Set BUY / SELL limit prices · timed paper positions</p></div><span className="manual-mode">PAPER LIMITS</span></div>
+  <div className="manual-balance-grid"><div><span>Available balance</span><strong>{money(book.balanceUsd)}</strong></div><div><span>Open P&amp;L</span><strong className={openPnl===null?'':openPnl>=0?'good':'bad'}>{openPnl===null?'—':money(openPnl)}</strong></div><div><span>Realized P&amp;L</span><strong className={realized>=0?'good':'bad'}>{money(realized)}</strong></div></div>
+  <div className="manual-market-row"><span>SOL / USDC</span><strong>{price>0&&health==='healthy'?'$'+price.toFixed(5):'—'}</strong><span className={health==='healthy'&&running?'good':'bad'}>{health==='healthy'&&running?'LIVE FEED':'FEED HELD'}</span></div>
+  <div className="manual-controls"><label>Stake (USD)<input aria-label="Manual stake in USD" type="number" min="5" max="200" step="5" value={stake} onChange={e=>setStake(Number(e.target.value))}/></label>
+   <label>Trade duration after fill<select aria-label="Manual trade duration" value={duration} onChange={e=>setDuration(Number(e.target.value))}><option value={15}>15 seconds</option><option value={30}>30 seconds</option><option value={60}>1 minute</option><option value={180}>3 minutes</option><option value={300}>5 minutes</option></select></label></div>
+  <div className="manual-controls"><label>BUY limit price (USD)<input aria-label="BUY limit price in USD" type="number" min="0.00001" step="0.00001" placeholder="Enter BUY price" value={buyLimit} onChange={e=>setBuyLimit(e.target.value)}/><small>Fills when price falls to your limit, after estimated slippage.</small></label>
+   <label>SELL limit price (USD)<input aria-label="SELL limit price in USD" type="number" min="0.00001" step="0.00001" placeholder="Enter SELL price" value={sellLimit} onChange={e=>setSellLimit(e.target.value)}/><small>Fills when price rises to your limit, after estimated slippage.</small></label></div>
+  <div className="manual-preview"><span>Live market <b>{price>0&&health==='healthy'?'$'+price.toFixed(5):'Waiting for feed'}</b></span><span>Timer starts <b>After fill</b></span><span>Risk reserved <b>{money(stake)}</b></span></div>
+  <div className="manual-actions"><button type="button" className="manual-buy" disabled={!readyBuy} onClick={()=>place('buy')}><strong>PLACE BUY LIMIT</strong><span>Fill at / below limit</span></button><button type="button" className="manual-sell" disabled={!readySell} onClick={()=>place('sell')}><strong>PLACE SELL LIMIT</strong><span>Fill at / above limit</span></button></div>
+  <p className="manual-note">{reason??'Stake is reserved when placed. A fresh DEX quote must meet your limit after estimated slippage. Countdown begins only after fill; cancel any unfilled order.'}</p>
+  <div className="manual-positions"><div className="manual-list-head"><strong>Pending limit orders</strong><span>{pending.length} waiting · {money(pending.reduce((s,t)=>s+t.stakeUsd,0))} reserved</span></div>
+   {pending.length===0?<p className="muted small">No pending limit orders.</p>:pending.map(t=><div className="manual-trade-row" key={t.id}><div><b className={t.side}>{t.side.toUpperCase()} LIMIT</b><span>{money(t.stakeUsd)} · {durationLabel(t)} after fill</span></div><div><span>Limit price</span><b>{'$'+(t.limitPrice??0).toFixed(5)}</b></div><div><span>Market</span><b>{'$'+price.toFixed(5)}</b></div><button type="button" onClick={()=>cancel(t.id)}>CANCEL</button></div>)}
+  </div>
+  <div className="manual-positions"><div className="manual-list-head"><strong>Open positions</strong><span>{opens.length} active · {money(openStake)} reserved</span></div>
+   {opens.length===0?<p className="muted small">No manual positions open.</p>:opens.map(t=>{const pnl=health==='healthy'?estimateManualPnl(t,price,feeBps,slippageBps):null,remaining=t.expiresAt-now;return <div className="manual-trade-row" key={t.id}><div><b className={t.side}>{t.side.toUpperCase()}</b><span>{money(t.stakeUsd)} · {durationLabel(t)}</span></div><div><span>Fill price</span><b>{'$'+t.entryPrice.toFixed(5)}</b></div><div className="manual-countdown-cell"><span>{remaining>0?'TIME LEFT':'EXPIRED · WAITING FOR FRESH QUOTE'}</span><b className="manual-countdown">{remaining>0?countdown(remaining):'00:00'}</b></div><div><span>Estimated P&amp;L</span><b className={pnl===null?'':pnl>=0?'good':'bad'}>{pnl===null?'—':money(pnl)}</b></div></div>;})}
+  </div>
+  {latest&&<div className={'manual-result-card '+outcome(latest).toLowerCase()} role="status" aria-live="polite"><div className="manual-result-top"><span>{outcome(latest)==='WIN'?'TRADE WON':outcome(latest)==='LOSS'?'TRADE LOST':'TRADE BREAK-EVEN'}</span><strong>{outcome(latest)}</strong></div><div className="manual-result-amount"><span>{(latest.pnlUsd??0)>=0?'PROFIT':'LOSS'}</span><b>{money(latest.pnlUsd??0)}</b></div><div className="manual-result-details"><span>{latest.side.toUpperCase()} · {durationLabel(latest)}</span><span>{'Entry $'+latest.entryPrice.toFixed(5)}</span><span>{'Exit $'+(latest.exitPrice??0).toFixed(5)}</span></div></div>}
+  {settled.length>0&&<div className="manual-history"><div className="manual-list-head"><strong>Recent settled trades</strong><span>latest 6 · net P&amp;L after estimated costs</span></div>{settled.map(t=><div className="manual-history-row" key={t.id}><b className={'manual-outcome '+outcome(t).toLowerCase()}>{outcome(t)}</b><span>{t.side.toUpperCase()} · {durationLabel(t)}</span><span>{'$'+t.entryPrice.toFixed(5)+' → $'+(t.exitPrice??0).toFixed(5)}</span><b className={(t.pnlUsd??0)>=0?'good':'bad'}>{(t.pnlUsd??0)>=0?'PROFIT ':'LOSS '}{money(t.pnlUsd??0)}</b></div>)}</div>}
+  <p className="manual-disclaimer">Paper simulation only. Limit fills use fresh SOL/USDC DEX marks and estimated slippage, not routed exchange executions. Fees and exit slippage are estimated; no wallet or live order is used.</p>
+ </section>;
 }
