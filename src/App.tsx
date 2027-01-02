@@ -266,7 +266,7 @@ export default function App() {
           </section>
           <section className="panel">
             <div className="panel-head"><h2>Grid ladder</h2><span className="muted small">anchor ${engine.anchor.toFixed(3)}</span></div>
-            {cfg.gridEnabled ? <GridLadder grid={engine.grid} price={price} /> : <p className="muted small">Grid strategy is disabled.</p>}
+            {cfg.gridEnabled ? <GridLadder grid={engine.grid} price={price} anchor={engine.anchor} gridLevels={cfg.gridLevels} gridStepBps={cfg.gridStepBps} /> : <p className="muted small">Grid strategy is disabled.</p>}
           </section>
         </div>
         <div className="col">
