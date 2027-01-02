@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { estimateManualPnl, openManualTrade, type ManualBook } from '../lib/manual';
+import { useEffect, useState } from 'react';
+import { estimateManualPnl, openManualTrade, settleExpiredManualTrades, type ManualBook } from '../lib/manual';
 
 interface Props {
   book: ManualBook;
@@ -10,7 +10,6 @@ interface Props {
   maxOpenStakeUsd: number;
   feeBps: number;
   slippageBps: number;
-  now: number;
   onChange: (book: ManualBook) => void;
 }
 
@@ -23,9 +22,21 @@ function countdown(ms: number): string {
 }
 
 export function ManualTradePanel(props: Props) {
-  const { book, price, health, running, dayBlocked, maxOpenStakeUsd, feeBps, slippageBps, now, onChange } = props;
+  const { book, price, health, running, dayBlocked, maxOpenStakeUsd, feeBps, slippageBps, onChange } = props;
+  const [now, setNow] = useState(() => Date.now());
   const [stake, setStake] = useState(10);
   const [duration, setDuration] = useState(30);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (health !== 'healthy' || price <= 0) return;
+    const next = settleExpiredManualTrades(book, price, now, feeBps, slippageBps);
+    if (next !== book) onChange(next);
+  }, [now, health, price, book, feeBps, slippageBps, onChange]);
+
   const openTrades = book.trades.filter(trade => trade.status === 'open');
   const settledTrades = book.trades.filter(trade => trade.status === 'settled').slice(0, 6);
   const openStake = openTrades.reduce((sum, trade) => sum + trade.stakeUsd, 0);
