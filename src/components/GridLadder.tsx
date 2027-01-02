@@ -1,44 +1,76 @@
 import { Fragment } from 'react';
 import type { GridLine } from '../lib/types';
 
-export function GridLadder({ grid, price }: { grid: GridLine[]; price: number }) {
-  if (grid.length === 0) return <p className="muted small">No grid levels. Set levels above 0.</p>;
-  const levels = [...grid].sort((a, b) => b.price - a.price);
-  const nearest = grid.reduce(
-    (best, g) => (Math.abs(g.price - price) < Math.abs(best - price) ? g.price : best),
-    grid[0].price,
-  );
+interface Props {
+  grid: GridLine[];
+  price: number;
+  anchor: number;
+  gridLevels: number;
+  gridStepBps: number;
+}
 
-  // Put the live price in its place between the levels.
-  const found = price > 0 ? levels.findIndex((g) => g.price < price) : -1;
-  const markerAt = price > 0 ? (found === -1 ? levels.length : found) : -1;
+export function GridLadder({ grid, price, anchor, gridLevels, gridStepBps }: Props) {
+  if (price <= 0) return <p className="muted small">Waiting for a live SOL/USDC quote before drawing the moving reference ladder.</p>;
 
-  const marker = (
-    <div className="ladder-price-mark">
-      <span>LIVE</span>
-      <span>${price.toFixed(3)}</span>
-    </div>
-  );
+  // This is a live visual reference ladder. It follows every accepted market
+  // quote. The execution grid below remains anchored in TradingEngine and is
+  // never silently shifted by this display-only calculation.
+  const liveLevels = [];
+  for (let i = gridLevels; i >= 1; i -= 1) {
+    liveLevels.push({ side: 'sell' as const, price: price * (1 + (i * gridStepBps) / 10_000), distance: i });
+  }
+  for (let i = 1; i <= gridLevels; i += 1) {
+    liveLevels.push({ side: 'buy' as const, price: price * (1 - (i * gridStepBps) / 10_000), distance: i });
+  }
+
+  const activeBuys = grid.filter((line) => line.side === 'buy' && line.price < price).sort((a, b) => b.price - a.price);
+  const activeSells = grid.filter((line) => line.side === 'sell' && line.price > price).sort((a, b) => a.price - b.price);
+  const nextBuy = activeBuys[0];
+  const nextSell = activeSells[0];
 
   return (
-    <div className="ladder">
-      {levels.map((g, i) => {
-        const dist = (g.price / price - 1) * 100;
-        return (
-          <Fragment key={`${g.side}-${g.price}-${i}`}>
-            {i === markerAt && marker}
-            <div className={`ladder-row ${g.side} ${g.price === nearest ? 'near' : ''}`}>
-              <span className="ladder-side">{g.side === 'buy' ? 'BUY' : 'SELL'}</span>
-              <span className="ladder-price">{g.price.toFixed(3)}</span>
-              <span className="ladder-dist">
-                {dist >= 0 ? '+' : ''}
-                {dist.toFixed(2)}%
-              </span>
-            </div>
-          </Fragment>
-        );
-      })}
-      {markerAt === levels.length && marker}
+    <div className="ladder-wrap">
+      <div className="ladder-live-head">
+        <span><i className="dot on" /> LIVE REFERENCE LADDER</span>
+        <strong>${price.toFixed(3)}</strong>
+      </div>
+      <div className="ladder ladder-moving">
+        {liveLevels.map((level, i) => {
+          const dist = (level.price / price - 1) * 100;
+          return (
+            <Fragment key={`${level.side}-${level.distance}`}>
+              {i === gridLevels && (
+                <div className="ladder-price-mark">
+                  <span>LIVE MARKET PRICE</span>
+                  <strong>${price.toFixed(3)}</strong>
+                </div>
+              )}
+              <div className={`ladder-row ${level.side}`}>
+                <span className="ladder-side">{level.side === 'buy' ? 'BUY' : 'SELL'}</span>
+                <span className="ladder-price">${level.price.toFixed(3)}</span>
+                <span className="ladder-dist">{dist >= 0 ? '+' : ''}{dist.toFixed(2)}%</span>
+              </div>
+            </Fragment>
+          );
+        })}
+      </div>
+      <div className="ladder-execution">
+        <div className="ladder-execution-head">
+          <span>ACTIVE EXECUTION GRID</span>
+          <span>Anchor ${anchor.toFixed(3)}</span>
+        </div>
+        <div className="ladder-next-levels">
+          <div className="buy">
+            <span>Next buy trigger</span>
+            <strong>{nextBuy ? `$${nextBuy.price.toFixed(3)}` : '—'}</strong>
+          </div>
+          <div className="sell">
+            <span>Next sell trigger</span>
+            <strong>{nextSell ? `$${nextSell.price.toFixed(3)}` : '—'}</strong>
+          </div>
+        </div>
+        <p className="muted small">The reference ladder follows each fresh DEX quote. Actual paper orders still trigger at the anchored execution levels above; those levels recenter only when price exits the configured grid range.</p>
+      </div>
     </div>
   );
 }
