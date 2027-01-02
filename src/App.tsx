@@ -262,7 +262,7 @@ export default function App() {
             <div className="panel-head"><h2>SOL/USDC price, grid and fills</h2><div className="legend"><span><i className="sw buy" /> grid buy</span><span><i className="sw sell" /> grid sell</span><span><i className="sw mark" /> fill</span></div></div>
             {health === 'error' && engine.candles.length === 0
               ? <p className="muted small">Chart waits for a valid Solana DEX quote. No synthetic market is substituted.</p>
-              : <Chart candles={engine.candles} current={engine.liveCandle} grid={engine.grid} trades={engine.trades} manualTrades={manualBook.trades} price={price} candleSec={cfg.candleSec} />}
+              : <Chart candles={engine.candles} current={engine.liveCandle} grid={engine.grid} trades={engine.trades} manualTrades={manualBook.trades} price={price} candleSec={cfg.candleSec} gridLevels={cfg.gridLevels} gridStepBps={cfg.gridStepBps} />}
           </section>
           <section className="panel">
             <div className="panel-head"><h2>Grid ladder</h2><span className="muted small">anchor ${engine.anchor.toFixed(3)}</span></div>
