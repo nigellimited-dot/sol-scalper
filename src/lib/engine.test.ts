@@ -524,3 +524,82 @@ describe('grid cost-basis protection', () => {
     expect(engine.trades[0].reason).toContain('grid sell');
   });
 });
+
+
+describe('dashboard paper portfolio figures', () => {
+  it('updates cash, SOL, position, trade count and P&L after a grid fill and exit', () => {
+    const engine = new TradingEngine(
+      makeConfig({ momentumEnabled: false, takeProfitBps: 70 }),
+      1000,
+    );
+    engine.start(T0, 100);
+
+    const before = engine.stats();
+    expect(before).toMatchObject({
+      equityUsd: 1000,
+      cashUsd: 1000,
+      sol: 0,
+      positionUsd: 0,
+      trades: 0,
+      pnlUsd: 0,
+    });
+
+    engine.onTick(T0 + 1000, 99.4);
+    const afterBuy = engine.stats();
+    expect(afterBuy.trades).toBe(1);
+    expect(afterBuy.cashUsd).toBeLessThan(1000);
+    expect(afterBuy.sol).toBeGreaterThan(0);
+    expect(afterBuy.positionUsd).toBeGreaterThan(0);
+    expect(afterBuy.feesUsd).toBeGreaterThan(0);
+    expect(afterBuy.equityUsd).toBeLessThan(1000);
+    expect(afterBuy.pnlUsd).toBeCloseTo(afterBuy.equityUsd - 1000, 8);
+
+    engine.onTick(T0 + 2000, 100.6);
+    const afterExit = engine.stats();
+    expect(afterExit.trades).toBe(2);
+    expect(afterExit.sol).toBe(0);
+    expect(afterExit.positionUsd).toBe(0);
+    expect(afterExit.cashUsd).toBeGreaterThan(1000);
+    expect(afterExit.realizedUsd).toBeGreaterThan(0);
+    expect(afterExit.wins).toBe(1);
+    expect(afterExit.pnlUsd).toBeGreaterThan(0);
+  });
+});
+
+describe('dashboard-visible momentum thresholds', () => {
+  it('waits for three qualifying 30-second candles at the displayed 25 bps trigger and default costs', () => {
+    const engine = new TradingEngine(
+      makeConfig({
+        gridEnabled: false,
+        momentumEnabled: true,
+        candleSec: 30,
+        moveBps: 25,
+        confirmCandles: 3,
+        feeBps: 8,
+        slippageBps: 10,
+      }),
+      1000,
+    );
+    engine.start(T0, 100);
+
+    // Each closed candle rises 70 bps, clearing the 61 bps net-cost threshold.
+    engine.onTick(T0 + 1000, 100);
+    engine.onTick(T0 + 2000, 100.7);
+    engine.onTick(T0 + 31_000, 100.7);
+    expect(engine.trades).toHaveLength(0);
+
+    engine.onTick(T0 + 32_000, 101.4);
+    engine.onTick(T0 + 61_000, 101.4);
+    expect(engine.trades).toHaveLength(0);
+
+    engine.onTick(T0 + 62_000, 102.1);
+    engine.onTick(T0 + 91_000, 102.1);
+
+    expect(engine.trades).toHaveLength(1);
+    expect(engine.trades[0].side).toBe('buy');
+    expect(engine.trades[0].reason).toContain('candle');
+    expect(engine.stats().trades).toBe(1);
+    expect(engine.stats().sol).toBeGreaterThan(0);
+    expect(engine.stats().cashUsd).toBeLessThan(1000);
+  });
+});
