@@ -9,11 +9,12 @@ export interface DexSolPrice {
   volume24hUsd: number;
 }
 
-/** Read-only SOL/USDC market mark from the most liquid indexed Solana DEX pool. No fallback. */
+/** Read-only SOL/USDC market mark from the indexed Solana pools endpoint. No fallback. */
 export async function fetchDexSolPrice(): Promise<DexSolPrice> {
   let response: Response;
   try {
-    response = await fetch(`https://api.dexscreener.com/latest/dex/tokens/${WSOL}`, {
+    // DexScreener's documented token-pairs endpoint returns a bare array.
+    response = await fetch(`https://api.dexscreener.com/token-pairs/v1/solana/${WSOL}`, {
       headers: { accept: 'application/json' },
       signal: AbortSignal.timeout(8000),
     });
@@ -27,13 +28,16 @@ export async function fetchDexSolPrice(): Promise<DexSolPrice> {
   if (!response.ok) throw new Error(`DEX feed returned HTTP ${response.status}`);
 
   const payload: unknown = await response.json();
-  if (!payload || typeof payload !== 'object' || !Array.isArray((payload as { pairs?: unknown }).pairs)) {
-    throw new Error('DEX feed returned an invalid pair list');
-  }
+  // The documented token-pairs endpoint returns an array. Accept the older
+  // wrapped shape too, so cached/test responses remain safely parseable.
+  const pairs = Array.isArray(payload)
+    ? payload
+    : payload && typeof payload === 'object' && Array.isArray((payload as { pairs?: unknown }).pairs)
+      ? (payload as { pairs: unknown[] }).pairs
+      : null;
+  if (!pairs) throw new Error('DEX feed returned an invalid pair list');
 
-  const pairs = (payload as { pairs: unknown[] }).pairs;
   const candidates: DexSolPrice[] = [];
-
   for (const value of pairs) {
     if (!value || typeof value !== 'object') continue;
     const pair = value as Record<string, unknown>;
@@ -67,13 +71,7 @@ export async function fetchDexSolPrice(): Promise<DexSolPrice> {
       || !Number.isFinite(liquidity) || liquidity <= 0
       || !Number.isFinite(volume) || volume < 0) continue;
 
-    candidates.push({
-      priceUsd: normalizedPrice,
-      dexId,
-      pairAddress,
-      liquidityUsd: liquidity,
-      volume24hUsd: volume,
-    });
+    candidates.push({ priceUsd: normalizedPrice, dexId, pairAddress, liquidityUsd: liquidity, volume24hUsd: volume });
   }
 
   candidates.sort((a, b) => b.liquidityUsd - a.liquidityUsd || b.volume24hUsd - a.volume24hUsd);
