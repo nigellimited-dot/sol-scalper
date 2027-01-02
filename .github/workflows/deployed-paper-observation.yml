@@ -6,8 +6,8 @@ on:
       observation_minutes:
         description: "Observe the deployed paper dashboard (5–30 minutes)"
         required: true
-        default: "15"
-        type: string
+        default: 30
+        type: number
 
 permissions:
   contents: read
@@ -23,7 +23,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main
+          ref: ${{ github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 20
