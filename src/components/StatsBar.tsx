@@ -4,7 +4,7 @@ const usd = (v: number) => `$${v.toFixed(2)}`;
 
 export function StatsBar({ stats }: { stats: Stats }) {
   const cards = [
-    { label: 'Portfolio equity', value: usd(stats.equityUsd), tone: '' },
+    { label: 'Equity', value: usd(stats.equityUsd), tone: '' },
     { label: 'Available cash', value: usd(stats.cashUsd), tone: '' },
     { label: 'SOL holdings', value: `${stats.sol.toFixed(5)} SOL`, tone: '' },
     { label: 'Open position', value: usd(stats.positionUsd), tone: '' },
