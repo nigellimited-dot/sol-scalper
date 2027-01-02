@@ -34,6 +34,9 @@ try {
   await page.goto(baseUrl, { waitUntil: 'networkidle', timeout: 30_000 });
   await page.getByRole('heading', { name: 'SOL Scalper' }).waitFor();
   await page.getByRole('heading', { name: 'Strategy settings' }).waitFor();
+  await page.getByTestId('strategy-activity').waitFor();
+  await page.getByRole('heading', { name: /Strategy activity · why no trade/i }).waitFor();
+  await page.getByText('Required momentum move:', { exact: false }).waitFor();
   await page.getByText('Equity', { exact: true }).waitFor();
   await page.getByText('Available cash', { exact: true }).waitFor();
   await page.getByText('SOL holdings', { exact: true }).waitFor();
