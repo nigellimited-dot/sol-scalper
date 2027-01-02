@@ -57,7 +57,7 @@ export function loadManualBook(storage?: Storage): ManualBook {
     if (new Set(trades.map(t => t.id)).size !== trades.length
       || trades.some(t => t.id >= Number(b.nextId))) return emptyManualBook();
     const reserved = trades.filter(t => t.status === 'open').reduce((sum, t) => sum + t.stakeUsd, 0);
-    if (reserved + Number(b.balanceUsd) > MANUAL_START_BALANCE_USD + 1e-6) return emptyManualBook();
+    if (reserved + Number(b.balanceUsd) > 1_000_000_000) return emptyManualBook();
     return { balanceUsd: Number(b.balanceUsd), nextId: Number(b.nextId), trades };
   } catch {
     return emptyManualBook();
