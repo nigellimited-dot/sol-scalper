@@ -9,6 +9,8 @@ interface Props {
   gridStepBps: number;
 }
 
+const formatPrice = (value: number) => `$${value.toFixed(5)}`;
+
 export function GridLadder({ grid, price, anchor, gridLevels, gridStepBps }: Props) {
   if (price <= 0) return <p className="muted small">Waiting for a live SOL/USDC quote before drawing the moving reference ladder.</p>;
 
@@ -32,7 +34,7 @@ export function GridLadder({ grid, price, anchor, gridLevels, gridStepBps }: Pro
     <div className="ladder-wrap">
       <div className="ladder-live-head">
         <span><i className="dot on" /> LIVE REFERENCE LADDER</span>
-        <strong>${price.toFixed(3)}</strong>
+        <strong>{formatPrice(price)}</strong>
       </div>
       <div className="ladder ladder-moving">
         {liveLevels.map((level, i) => {
@@ -42,12 +44,12 @@ export function GridLadder({ grid, price, anchor, gridLevels, gridStepBps }: Pro
               {i === gridLevels && (
                 <div className="ladder-price-mark">
                   <span>LIVE MARKET PRICE</span>
-                  <strong>${price.toFixed(3)}</strong>
+                  <strong>{formatPrice(price)}</strong>
                 </div>
               )}
               <div className={`ladder-row ${level.side}`}>
                 <span className="ladder-side">{level.side === 'buy' ? 'BUY' : 'SELL'}</span>
-                <span className="ladder-price">${level.price.toFixed(3)}</span>
+                <span className="ladder-price">{formatPrice(level.price)}</span>
                 <span className="ladder-dist">{dist >= 0 ? '+' : ''}{dist.toFixed(2)}%</span>
               </div>
             </Fragment>
@@ -57,19 +59,19 @@ export function GridLadder({ grid, price, anchor, gridLevels, gridStepBps }: Pro
       <div className="ladder-execution">
         <div className="ladder-execution-head">
           <span>ACTIVE EXECUTION GRID</span>
-          <span>Anchor ${anchor.toFixed(3)}</span>
+          <span>Anchor {formatPrice(anchor)}</span>
         </div>
         <div className="ladder-next-levels">
           <div className="buy">
             <span>Next buy trigger</span>
-            <strong>{nextBuy ? `$${nextBuy.price.toFixed(3)}` : '—'}</strong>
+            <strong>{nextBuy ? formatPrice(nextBuy.price) : '—'}</strong>
           </div>
           <div className="sell">
             <span>Next sell trigger</span>
-            <strong>{nextSell ? `$${nextSell.price.toFixed(3)}` : '—'}</strong>
+            <strong>{nextSell ? formatPrice(nextSell.price) : '—'}</strong>
           </div>
         </div>
-        <p className="muted small">The reference ladder follows each fresh DEX quote. Actual paper orders still trigger at the anchored execution levels above; those levels recenter only when price exits the configured grid range.</p>
+        <p className="muted small">Reference prices show five decimals so small genuine SOL quote changes remain visible. The reference ladder follows each fresh DEX quote. Actual paper orders still trigger at the anchored execution levels above; those levels recenter only when price exits the configured grid range.</p>
       </div>
     </div>
   );
