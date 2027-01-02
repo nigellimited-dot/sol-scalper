@@ -29,7 +29,7 @@ export function ManualTradePanel(props: Props) {
   const openTrades = book.trades.filter(trade => trade.status === 'open');
   const settledTrades = book.trades.filter(trade => trade.status === 'settled').slice(0, 6);
   const openStake = openTrades.reduce((sum, trade) => sum + trade.stakeUsd, 0);
-  const openPnl = openTrades.reduce((sum, trade) => sum + estimateManualPnl(trade, price, feeBps, slippageBps), 0);
+  const openPnl = health === 'healthy' ? openTrades.reduce((sum, trade) => sum + estimateManualPnl(trade, price, feeBps, slippageBps), 0) : null;
   const realizedPnl = book.trades.filter(trade => trade.status === 'settled').reduce((sum, trade) => sum + (trade.pnlUsd ?? 0), 0);
   const ready = health === 'healthy' && running && price > 0 && !dayBlocked
     && stake >= 5 && stake <= 200 && stake <= book.balanceUsd
@@ -55,7 +55,7 @@ export function ManualTradePanel(props: Props) {
       </div>
       <div className="manual-balance-grid">
         <div><span>Available balance</span><strong>{money(book.balanceUsd)}</strong></div>
-        <div><span>Open P&amp;L</span><strong className={openPnl >= 0 ? 'good' : 'bad'}>{money(openPnl)}</strong></div>
+        <div><span>Open P&amp;L</span><strong className={openPnl >= 0 ? 'good' : 'bad'}>{openPnl === null ? '—' : money(openPnl)}</strong></div>
         <div><span>Realized P&amp;L</span><strong className={realizedPnl >= 0 ? 'good' : 'bad'}>{money(realizedPnl)}</strong></div>
       </div>
       <div className="manual-market-row">
@@ -94,14 +94,14 @@ export function ManualTradePanel(props: Props) {
       <div className="manual-positions">
         <div className="manual-list-head"><strong>Open positions</strong><span>{openTrades.length} active · {money(openStake)} reserved</span></div>
         {openTrades.length === 0 ? <p className="muted small">No manual positions open.</p> : openTrades.map(trade => {
-          const pnl = estimateManualPnl(trade, price, feeBps, slippageBps);
+          const pnl = health === 'healthy' ? estimateManualPnl(trade, price, feeBps, slippageBps) : null;
           const remaining = trade.expiresAt - now;
           return (
             <div className="manual-trade-row" key={trade.id}>
               <div><b className={trade.side}>{trade.side.toUpperCase()}</b><span>{money(trade.stakeUsd)} stake</span></div>
               <div><span>Entry</span><b>{'$' + trade.entryPrice.toFixed(3)}</b></div>
               <div><span>{remaining > 0 ? 'Expires in' : 'Awaiting quote'}</span><b>{remaining > 0 ? countdown(remaining) : '—'}</b></div>
-              <div><span>Open P&amp;L</span><b className={pnl >= 0 ? 'good' : 'bad'}>{money(pnl)}</b></div>
+              <div><span>Open P&amp;L</span><b className={pnl === null ? '' : pnl >= 0 ? 'good' : 'bad'}>{pnl === null ? '—' : money(pnl)}</b></div>
             </div>
           );
         })}
