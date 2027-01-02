@@ -791,3 +791,32 @@ input[type='range']::-moz-range-thumb {
   .manual-trade-row .manual-countdown { font-size: 29px; }
   .manual-result-amount b { font-size: 32px; }
 }
+
+
+/* Restore the market strip and portfolio KPI frame to normal dashboard sizing. */
+.stats { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+.stat { min-height: 0; padding: 10px 13px 11px; }
+.stat-label { font-size: 10px; margin-bottom: 5px; }
+.stat-value, .stats .stat:nth-child(-n + 4) .stat-value {
+  display: inline; font-size: 15px; line-height: normal; font-weight: 600;
+  letter-spacing: -.2px; overflow: hidden; text-overflow: ellipsis;
+}
+.stats .stat:nth-child(-n + 4) .stat-value { font-size: 18px; }
+.feed-note { font-size: 12px; gap: 8px; }
+.chip { min-height: 27px; height: 27px; padding: 0 11px; font-size: 12px; }
+.chip .lbl { font-size: 10.5px; }
+.chip b { font-size: 12px; }
+@media (max-width: 900px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-value, .stats .stat:nth-child(-n + 4) .stat-value { font-size: 15px; }
+}
+@media (max-width: 640px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat { min-height: 86px; padding: 10px; }
+  .stat-label { font-size: 10px; }
+  .stat-value, .stats .stat:nth-child(-n + 4) .stat-value { font-size: 15px; letter-spacing: -.2px; }
+  .feed-note { font-size: 12px; }
+  .chip { min-height: 27px; height: auto; padding: 6px 10px; font-size: 12px; }
+  .chip .lbl { font-size: 10px; }
+  .chip b { font-size: 12px; }
+}

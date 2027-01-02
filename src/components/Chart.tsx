@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Candle, GridLine, Trade } from '../lib/types';
+import type { Candle, Trade } from '../lib/types';
 import type { ManualTrade } from '../lib/manual';
 import './Chart.css';
 
 interface Props {
   candles: Candle[];
   current: Candle | null;
-  grid: GridLine[];
-  trades: Trade[];
+    trades: Trade[];
   manualTrades: ManualTrade[];
   price: number;
   candleSec: number;
+  gridLevels: number;
+  gridStepBps: number;
 }
 
 const W = 1000;
@@ -19,7 +20,7 @@ const PAD = { top: 34, right: 220, bottom: 42, left: 16 };
 const MAX_BARS = 72;
 const MARKER_ANIMATION_MS = 950;
 
-export function Chart({ candles, current, grid, trades, manualTrades, price, candleSec }: Props) {
+export function Chart({ candles, current, trades, manualTrades, price, candleSec, gridLevels, gridStepBps }: Props) {
   // Presentation-only interpolation between real DEX quote samples.
   // Strategy signals, fills, telemetry and P&L use the unmodified quote.
   const [visualPrice, setVisualPrice] = useState(price);
@@ -80,6 +81,13 @@ export function Chart({ candles, current, grid, trades, manualTrades, price, can
   const xTime = (ts: number) => PAD.left + offset + ((ts - t0) / Math.max(t1 - t0, 1)) * usedW;
   const ticks = [0, 0.25, 0.5, 0.75, 1].map((fraction) => min + (max - min) * fraction);
   const visibleTrades = trades.filter((trade) => trade.ts >= t0).slice(0, 60);
+  // Chart reference levels follow the live quote; the engine's anchored execution
+  // grid is unchanged and remains separately visible in the execution ladder.
+  const movingGrid = displayPrice > 0 ? Array.from({ length: gridLevels * 2 }, (_, index) => {
+    const distance = index < gridLevels ? gridLevels - index : index - gridLevels + 1;
+    const side = index < gridLevels ? 'sell' as const : 'buy' as const;
+    return { side, price: displayPrice * (1 + (side === 'sell' ? 1 : -1) * distance * gridStepBps / 10_000) };
+  }) : [];
   const visibleManualTrades = manualTrades.filter((trade) => trade.openedAt >= t0 || (trade.settledAt ?? 0) >= t0).slice(0, 30);
 
   return (
@@ -103,7 +111,7 @@ export function Chart({ candles, current, grid, trades, manualTrades, price, can
           <text x={W - PAD.right + 10} y={y(value) + 5} className="axis" textAnchor="start">{value.toFixed(4)}</text>
         </g>
       ))}
-      {grid.filter((level) => level.price > min && level.price < max).map((level) => (
+      {movingGrid.filter((level) => level.price > min && level.price < max).map((level) => (
         <g key={`${level.side}-${level.price}`}>
           <line x1={PAD.left} x2={W - PAD.right} y1={y(level.price)} y2={y(level.price)} className={`level ${level.side}`} />
           <text x={PAD.left + 7} y={y(level.price) - 5} className={`level-label ${level.side}`}>
@@ -132,15 +140,28 @@ export function Chart({ candles, current, grid, trades, manualTrades, price, can
             <line x1={startX} x2={Math.max(startX + 8, endX)} y1={y(trade.entryPrice)} y2={y(trade.entryPrice)} className="manual-entry-line" />
             <circle cx={startX} cy={y(trade.entryPrice)} r={5.5} className="manual-entry-dot" />
             <text x={Math.min(startX + 9, W - PAD.right - 112)} y={y(trade.entryPrice) - 9} className="manual-entry-label">
-              {trade.side.toUpperCase()} · ${trade.entryPrice.toFixed(2)}
+              {trade.side.toUpperCase()} ${trade.stakeUsd.toFixed(0)} · ${trade.entryPrice.toFixed(5)}
             </text>
             {trade.status === 'settled' && trade.exitPrice && <circle cx={xTime(trade.settledAt ?? trade.expiresAt)} cy={y(trade.exitPrice)} r={4.5} className="manual-exit-dot" />}
           </g>
         );
       })}
-      {visibleTrades.map((trade) => (
-        <g key={trade.id} className={`fill ${trade.side}`}><circle cx={xTime(trade.ts)} cy={y(trade.price)} r={4.2} /></g>
-      ))}
+      {visibleTrades.map((trade) => {
+        const tx = xTime(trade.ts);
+        const ty = y(trade.price);
+        const buy = trade.side === 'buy';
+        const markerY = ty + (buy ? 28 : -28);
+        const labelY = markerY + (buy ? 22 : -13);
+        const amount = `${trade.usd.toFixed(0)}`;
+        return (
+          <g key={trade.id} className={`fill trade-marker ${trade.side}`}>
+            <line x1={tx} x2={tx} y1={ty} y2={markerY + (buy ? -8 : 8)} className="trade-marker-stem" />
+            <path d={buy ? `M ${tx} ${ty + 2} l -7 12 h 14 z` : `M ${tx} ${ty - 2} l -7 -12 h 14 z`} className="trade-marker-arrow" />
+            <rect x={Math.max(PAD.left, Math.min(tx - 34, W - PAD.right - 70))} y={labelY - 12} width="68" height="20" rx="5" className="trade-marker-tag" />
+            <text x={Math.max(PAD.left + 34, Math.min(tx, W - PAD.right - 36))} y={labelY + 2} textAnchor="middle" className="trade-marker-text">{buy ? 'BUY' : 'SELL'} {amount}</text>
+          </g>
+        );
+      })}
       {displayPrice > 0 && (
         <g className="live-price-marker">
           <line x1={PAD.left} x2={W - PAD.right} y1={markerY} y2={markerY} className="last-price" />
