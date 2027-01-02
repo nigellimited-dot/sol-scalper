@@ -31,7 +31,7 @@ export function StrategyActivity(props: Props) {
     ? 'Paper session is paused; no new market ticks are processed.'
     : health === 'error'
       ? 'DEX feed unavailable. The engine is holding orders until fresh data returns.'
-      : health !== 'healthy'
+      : health !== 'healthy' || price <= 0
         ? 'Waiting for the first valid DEX quote.'
         : null;
 
