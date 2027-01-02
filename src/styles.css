@@ -856,3 +856,125 @@ input[type='range']::-moz-range-thumb {
   .ladder-moving .ladder-price-mark strong { font-size: 28px; }
   .ladder-next-levels strong { font-size: 24px; }
 }
+
+
+/* SOL Scalper terminal redesign — coherent layout and restrained hierarchy. */
+:root {
+  --bg: #080d14;
+  --bg-2: #0a111b;
+  --panel: #0e1722;
+  --panel-2: #111d2b;
+  --panel-3: #182638;
+  --line: #1b2a3b;
+  --line-2: #2b3e54;
+  --text: #edf4fc;
+  --muted: #91a2b8;
+  --muted-2: #6f829a;
+  --good: #20d99a;
+  --bad: #ff5474;
+  --accent: #5d9bff;
+}
+body {
+  background: radial-gradient(900px 480px at 48% -18%, rgba(48, 91, 145, .18), transparent 65%), var(--bg);
+}
+.app { max-width: 1800px; padding: 18px clamp(14px, 2.1vw, 34px) 48px; }
+.top { padding: 7px 0 17px; }
+.brand { gap: 14px; }
+.logo { width: 42px; height: 42px; border-radius: 12px; font-size: 18px; }
+h1 { font-size: 21px; font-weight: 750; letter-spacing: -.6px; }
+.brand p { font-size: 11px; letter-spacing: .02em; }
+.terminal-nav {
+  display: flex; align-items: center; gap: 7px; margin: 15px 0 12px;
+  border-bottom: 1px solid var(--line); padding-bottom: 10px;
+}
+.terminal-nav a {
+  color: var(--muted); text-decoration: none; font-size: 11px; font-weight: 750;
+  text-transform: uppercase; letter-spacing: .09em; padding: 9px 13px; border-radius: 7px;
+}
+.terminal-nav a:first-child, .terminal-nav a:hover { color: #eaf3ff; background: #152337; }
+.feed-note { margin: 12px 0; gap: 7px; }
+.chip { border-radius: 7px; background: #0e1825; }
+.terminal-stats {
+  grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 9px; margin: 0 0 14px;
+}
+.terminal-stats .stat {
+  padding: 12px 14px; border-radius: 9px; background: linear-gradient(145deg, #111e2d, #0c1520);
+  border-color: #1c2d40; min-height: 70px;
+}
+.terminal-stats .stat-label { font-size: 9px; letter-spacing: .12em; margin-bottom: 8px; }
+.terminal-stats .stat-value { display: block; font-size: clamp(15px, 1.25vw, 21px); line-height: 1.15; font-weight: 750; }
+.terminal-workspace {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(330px, 390px);
+  gap: 14px; align-items: start;
+}
+.terminal-main, .terminal-sidebar { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel {
+  border-radius: 10px; padding: 15px; border-color: #1b2a3a;
+  background: linear-gradient(180deg, rgba(17, 29, 43, .98), rgba(12, 20, 30, .98));
+  box-shadow: 0 7px 22px rgba(0,0,0,.15);
+}
+.panel-head { margin-bottom: 13px; }
+.panel-head h2 { color: #e1ebf7; font-size: 11px; letter-spacing: .11em; }
+.panel-head h2::before { background: #3d91ff; height: 13px; }
+.panel-head p { margin: 5px 0 0; }
+.terminal-chart { padding: 16px; border-color: #24374d; }
+.terminal-chart .panel-head { align-items: center; }
+.terminal-chart .chart { width: 100%; }
+.terminal-sidebar .manual-panel { order: 0; }
+.terminal-sidebar .terminal-settings { order: 1; }
+.terminal-settings .panel-head { margin-bottom: 9px; }
+.terminal-ladder .panel-head, .terminal-activity .panel-head { margin-bottom: 10px; }
+.terminal-activity { padding: 13px 15px; }
+.terminal-activity .strategy-activity { margin: 0; }
+.terminal-fills .panel-head { margin-bottom: 9px; }
+.terminal-analytics { margin-top: 14px; }
+.telemetry-panel { margin-top: 14px; }
+.manual-panel { border-color: #29415b; background: linear-gradient(160deg, #132237, #0c1521 65%); }
+.manual-panel .panel-head h2 { color: #f1f6ff; }
+.manual-balance-grid > div { background: #0a1420; border-color: #24374b; }
+.manual-market-row { background: #091522; border-color: #2a4059; }
+.manual-market-row strong { font-size: 21px; font-weight: 800; }
+.manual-actions button { min-height: 58px; border-radius: 8px; }
+.manual-actions button strong { font-size: 16px; letter-spacing: .06em; }
+.manual-actions button span { font-size: 10px; }
+.config-switches { padding-bottom: 10px; }
+.config-section-kicker { color: #71869e; font-size: 9px; letter-spacing: .13em; text-transform: uppercase; }
+.strategy-toggle { padding: 10px; border-color: #26394e; background: #101c2a; }
+.config-dropdown { border-color: #26394e; background: #101b28; }
+.config-dropdown summary { padding: 11px 12px; }
+.ladder-live-head { border-radius: 8px; }
+.terminal-analytics .panel-head { margin-top: 5px; }
+@media (max-width: 1180px) {
+  .terminal-workspace { grid-template-columns: minmax(0, 1fr) 340px; }
+  .terminal-stats { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 900px) {
+  .terminal-workspace { grid-template-columns: 1fr; }
+  .terminal-sidebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .terminal-sidebar .manual-panel { grid-row: span 2; }
+}
+@media (max-width: 640px) {
+  .app { padding: 12px 10px 30px; }
+  .terminal-nav { overflow-x: auto; }
+  .terminal-nav a { white-space: nowrap; padding: 8px 10px; }
+  .terminal-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .terminal-stats .stat { min-height: 68px; padding: 10px; }
+  .terminal-stats .stat-value { font-size: 16px; }
+  .terminal-sidebar { display: flex; }
+  .terminal-chart { padding: 10px; }
+  .panel { padding: 12px; }
+}
+
+/* Recognizable token marks wherever the SOL/USDC pair is displayed. */
+.token-pair { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.token-logo { position: relative; display: inline-flex; flex: none; width: 16px; height: 16px; vertical-align: -3px; border-radius: 50%; }
+.token-logo.sol { background: linear-gradient(140deg, #9945ff 0%, #6f74ed 48%, #14f195 100%); }
+.token-logo.sol::before {
+  content: ''; position: absolute; left: 3px; top: 4px; width: 10px; height: 2px;
+  background: #07111b; transform: skewX(-24deg); box-shadow: 0 3px 0 #07111b, 0 6px 0 #07111b;
+}
+.token-logo.usdc { background: #2775ca; border: 1px solid #78b9ff; }
+.token-logo.usdc::before { content: '$'; color: #fff; font: 800 11px/14px Arial, sans-serif; margin: auto; }
+.terminal-chart .panel-head h2 .token-logo { width: 17px; height: 17px; }
+.terminal-stats .stat-label .token-logo { margin-right: 3px; }
+.feed-note .token-pair { gap: 4px; }

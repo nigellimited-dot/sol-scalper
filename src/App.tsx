@@ -247,52 +247,57 @@ export default function App() {
       </header>
       <div className="feed-note">
         <span className={`chip ${health === 'error' ? 'day-stop' : health === 'healthy' ? 'good' : 'cool'}`}><i className={`dot ${health === 'healthy' ? 'on' : 'off'}`} />{note}</span>
-        <span className="chip price"><span className="lbl">SOL / USDC</span><b>{health === 'error' ? 'stale · feed down' : price > 0 ? price.toFixed(5) : 'waiting for DEX quote'}</b></span>
+        <span className="chip price"><span className="lbl token-pair"><i className="token-logo sol" aria-hidden="true" /> SOL / <i className="token-logo usdc" aria-hidden="true" /> USDC</span><b>{health === 'error' ? 'stale · feed down' : price > 0 ? price.toFixed(5) : 'waiting for DEX quote'}</b></span>
         {market && <span className="chip"><span className="lbl">pool liquidity</span><b>${market.liquidityUsd.toLocaleString(undefined, { maximumFractionDigits: 0 })}</b></span>}
         {market && <span className="chip"><span className="lbl">24h volume</span><b>${market.volume24hUsd.toLocaleString(undefined, { maximumFractionDigits: 0 })}</b></span>}
         {stats.dayLossLimitUsd > 0 && <span className={`chip ${stats.dayBlocked ? 'day-stop' : dayGood ? 'good' : ''}`}><span className="lbl">day P&amp;L</span><b>{stats.dayPnlUsd >= 0 ? '+' : '−'}${Math.abs(stats.dayPnlUsd).toFixed(2)}</b><span className="lbl">limit −${stats.dayLossLimitUsd.toFixed(0)}{stats.dayBlocked ? ' · buys blocked' : ''}</span></span>}
         {stats.feedStale && <span className="chip cool">feed gap · no order on this tick</span>}
         {stats.cooldownLeft > 0 && <span className="chip cool">stop-loss pause: {stats.cooldownLeft} candle(s)</span>}
       </div>
+      <nav className="terminal-nav" aria-label="Trading terminal sections">
+        <a href="#market">Market</a><a href="#strategies">Strategies</a><a href="#positions">Positions</a><a href="#analytics">Analytics</a>
+      </nav>
       <StatsBar stats={stats} />
-      <StrategyActivity cfg={cfg} running={running} health={health} price={price} grid={engine.grid} lastCandleMoveBps={engine.lastCandleMoveBps} roundTripBps={engine.roundTripBps} dayBlocked={stats.dayBlocked} cooldownLeft={stats.cooldownLeft} positionUsd={stats.positionUsd} latestTrade={engine.trades[0]} />
-      <div className="layout">
-        <div className="col">
-          <section className="panel chart-panel">
-            <div className="panel-head"><h2>SOL/USDC price, grid and fills</h2><div className="legend"><span><i className="sw buy" /> grid buy</span><span><i className="sw sell" /> grid sell</span><span><i className="sw mark" /> fill</span></div></div>
+      <div className="terminal-workspace" id="market">
+        <main className="terminal-main">
+          <section className="panel chart-panel terminal-chart">
+            <div className="panel-head"><div><h2><span className="token-pair"><i className="token-logo sol" aria-hidden="true" /> SOL / <i className="token-logo usdc" aria-hidden="true" /> USDC</span> · Live market</h2><p className="muted small">OHLC price bars · live DEX quotes · paper fills</p></div><div className="legend"><span><i className="sw buy" /> buy</span><span><i className="sw sell" /> sell</span><span><i className="sw mark" /> trade</span></div></div>
             {health === 'error' && engine.candles.length === 0
               ? <p className="muted small">Chart waits for a valid Solana DEX quote. No synthetic market is substituted.</p>
               : <Chart candles={engine.candles} current={engine.liveCandle} trades={engine.trades} manualTrades={manualBook.trades} price={price} candleSec={cfg.candleSec} gridLevels={cfg.gridLevels} gridStepBps={cfg.gridStepBps} />}
           </section>
-          <section className="panel">
-            <div className="panel-head"><h2>Grid ladder</h2><span className="muted small">anchor ${engine.anchor.toFixed(3)}</span></div>
+          <section className="panel terminal-ladder">
+            <div className="panel-head"><div><h2>Live price ladder</h2><p className="muted small">Reference levels move with market quotes; execution levels remain anchored.</p></div></div>
             {cfg.gridEnabled ? <GridLadder grid={engine.grid} price={price} anchor={engine.anchor} gridLevels={cfg.gridLevels} gridStepBps={cfg.gridStepBps} /> : <p className="muted small">Grid strategy is disabled.</p>}
           </section>
-        </div>
-        <div className="col">
-          <ManualTradePanel book={manualBook} price={price} health={health} running={running} dayBlocked={stats.dayBlocked} maxOpenStakeUsd={cfg.maxPositionUsd} feeBps={cfg.feeBps} slippageBps={cfg.slippageBps} onChange={setManualBook} />
-          <section className="panel">
-            <div className="panel-head"><h2>Strategy settings</h2><span className="muted small">strategies run independently</span></div>
-            <ConfigPanel cfg={cfg} onChange={changeConfig} />
-          </section>
-          <section className="panel">
-            <div className="panel-head"><h2>Recent paper fills</h2><span className="muted small">{stats.trades} total</span></div>
+          <div className="terminal-activity" id="strategies">
+            <StrategyActivity cfg={cfg} running={running} health={health} price={price} grid={engine.grid} lastCandleMoveBps={engine.lastCandleMoveBps} roundTripBps={engine.roundTripBps} dayBlocked={stats.dayBlocked} cooldownLeft={stats.cooldownLeft} positionUsd={stats.positionUsd} latestTrade={engine.trades[0]} />
+          </div>
+          <section className="panel terminal-fills" id="fills">
+            <div className="panel-head"><div><h2>Automated paper fills</h2><p className="muted small">Strategy execution ledger</p></div><span className="muted small">{stats.trades} total</span></div>
             <TradeLog trades={engine.trades} />
           </section>
-        </div>
-        <section className="panel wide">
-          <BacktestPanel
-            cfg={cfg}
-            result={backtest}
-            onRun={(minutes) => setBacktest(runBacktest(cfg, minutes))}
-            historicalResult={historical}
-            historicalError={historicalError}
-            historicalLoading={historicalLoading}
-            canRunHistorical={Boolean(market?.pairAddress) && cfg.candleSec === 60 && !historicalLoading}
-            onRunHistorical={(minutes) => void runHistorical(minutes)}
-          />
-        </section>
+        </main>
+        <aside className="terminal-sidebar">
+          <div id="positions"><ManualTradePanel book={manualBook} price={price} health={health} running={running} dayBlocked={stats.dayBlocked} maxOpenStakeUsd={cfg.maxPositionUsd} feeBps={cfg.feeBps} slippageBps={cfg.slippageBps} onChange={setManualBook} /></div>
+          <section className="panel terminal-settings">
+            <div className="panel-head"><div><h2>Strategy settings</h2><p className="muted small">Grid and momentum operate independently</p></div></div>
+            <ConfigPanel cfg={cfg} onChange={changeConfig} />
+          </section>
+        </aside>
       </div>
+      <section className="panel wide terminal-analytics" id="analytics">
+        <BacktestPanel
+          cfg={cfg}
+          result={backtest}
+          onRun={(minutes) => setBacktest(runBacktest(cfg, minutes))}
+          historicalResult={historical}
+          historicalError={historicalError}
+          historicalLoading={historicalLoading}
+          canRunHistorical={Boolean(market?.pairAddress) && cfg.candleSec === 60 && !historicalLoading}
+          onRunHistorical={(minutes) => void runHistorical(minutes)}
+        />
+      </section>
       <TelemetryPanel events={telemetryEvents} />
       <footer className="foot">
         <p>Automated strategies and manual timed positions are paper-only. No wallet connection, signing, or real orders. Manual positions use a separate simulated balance. Runtime prices come from Solana DEX SOL/USDC pools only.</p>
