@@ -15,7 +15,7 @@ interface Props {
 
 const W = 1000;
 const H = 440;
-const PAD = { top: 34, right: 112, bottom: 42, left: 16 };
+const PAD = { top: 34, right: 220, bottom: 42, left: 16 };
 const MAX_BARS = 72;
 const MARKER_ANIMATION_MS = 950;
 
@@ -100,14 +100,14 @@ export function Chart({ candles, current, grid, trades, manualTrades, price, can
       {ticks.map((value) => (
         <g key={value}>
           <line x1={PAD.left} x2={W - PAD.right} y1={y(value)} y2={y(value)} className="gridline" />
-          <text x={W - PAD.right + 10} y={y(value) + 5} className="axis" textAnchor="start">{value.toFixed(2)}</text>
+          <text x={W - PAD.right + 10} y={y(value) + 5} className="axis" textAnchor="start">{value.toFixed(4)}</text>
         </g>
       ))}
       {grid.filter((level) => level.price > min && level.price < max).map((level) => (
         <g key={`${level.side}-${level.price}`}>
           <line x1={PAD.left} x2={W - PAD.right} y1={y(level.price)} y2={y(level.price)} className={`level ${level.side}`} />
           <text x={PAD.left + 7} y={y(level.price) - 5} className={`level-label ${level.side}`}>
-            {level.side === 'buy' ? 'BUY' : 'SELL'} {level.price.toFixed(3)}
+            {level.side === 'buy' ? 'BUY' : 'SELL'} {level.price.toFixed(5)}
           </text>
         </g>
       ))}
@@ -146,7 +146,7 @@ export function Chart({ candles, current, grid, trades, manualTrades, price, can
           <line x1={PAD.left} x2={W - PAD.right} y1={markerY} y2={markerY} className="last-price" />
           <circle cx={W - PAD.right - 7} cy={markerY} r={5.5} className="last-pulse" />
           <rect x={W - PAD.right + 3} y={markerY - 15} width={PAD.right - 8} height={30} className="last-tag" />
-          <text x={W - PAD.right + 11} y={markerY + 5} className="last-text">{displayPrice.toFixed(3)}</text>
+          <text x={W - PAD.right + 11} y={markerY + 5} className="last-text">{displayPrice.toFixed(5)}</text>
         </g>
       )}
       <text x={PAD.left + 2} y={18} className="chart-live-caption">LIVE SOL / USDC</text>

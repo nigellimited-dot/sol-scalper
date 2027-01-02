@@ -137,3 +137,20 @@
 .chart-expert .candle.live line {
   stroke-width: 2.6;
 }
+
+
+/* ExpertOption-style chart emphasis with a much larger right-hand price scale. */
+.chart-expert .axis { font-size: 31px; font-weight: 800; }
+.chart-expert .time { font-size: 18px; font-weight: 700; }
+.chart-expert .chart-live-caption,
+.chart-expert .chart-axis-caption,
+.chart-expert .chart-interval { font-size: 16px; }
+.chart-expert .level-label { font-size: 21px; font-weight: 800; }
+.chart-expert .last-text { font-size: 32px; font-weight: 900; }
+.chart-expert .manual-entry-label { font-size: 18px; font-weight: 800; }
+@media (max-width: 640px) {
+  .chart-expert .axis { font-size: 22px; }
+  .chart-expert .time { font-size: 14px; }
+  .chart-expert .last-text { font-size: 24px; }
+  .chart-expert .level-label { font-size: 16px; }
+}

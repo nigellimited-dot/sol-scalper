@@ -78,7 +78,7 @@ export function ManualTradePanel(props: Props) {
         <div><span>Realized P&amp;L</span><strong className={realizedPnl >= 0 ? 'good' : 'bad'}>{money(realizedPnl)}</strong></div>
       </div>
       <div className="manual-market-row">
-        <span>SOL / USDC</span><strong>{price > 0 && health === 'healthy' ? '$' + price.toFixed(3) : '—'}</strong>
+        <span>SOL / USDC</span><strong>{price > 0 && health === 'healthy' ? '$' + price.toFixed(5) : '—'}</strong>
         <span className={health === 'healthy' && running ? 'good' : 'bad'}>{health === 'healthy' && running ? 'LIVE FEED' : 'FEED HELD'}</span>
       </div>
       <div className="manual-controls">
@@ -97,7 +97,7 @@ export function ManualTradePanel(props: Props) {
         </label>
       </div>
       <div className="manual-preview">
-        <span>Entry price <b>{price > 0 && health === 'healthy' ? '$' + price.toFixed(3) : 'Waiting for feed'}</b></span>
+        <span>Entry price <b>{price > 0 && health === 'healthy' ? '$' + price.toFixed(5) : 'Waiting for feed'}</b></span>
         <span>Expiry <b>{duration < 60 ? duration + ' sec' : (duration / 60) + ' min'}</b></span>
         <span>Risk reserved <b>{money(stake)}</b></span>
       </div>
@@ -118,7 +118,7 @@ export function ManualTradePanel(props: Props) {
           return (
             <div className="manual-trade-row" key={trade.id}>
               <div><b className={trade.side}>{trade.side.toUpperCase()}</b><span>{money(trade.stakeUsd)} stake · {durationLabel(trade)}</span></div>
-              <div><span>Entry price</span><b>{'$' + trade.entryPrice.toFixed(3)}</b></div>
+              <div><span>Entry price</span><b>{'$' + trade.entryPrice.toFixed(5)}</b></div>
               <div className="manual-countdown-cell"><span>{remaining > 0 ? 'TIME LEFT' : 'EXPIRED · WAITING FOR FRESH QUOTE'}</span><b className="manual-countdown">{remaining > 0 ? countdown(remaining) : '00:00'}</b></div>
               <div><span>Estimated P&amp;L</span><b className={pnl === null ? '' : pnl >= 0 ? 'good' : 'bad'}>{pnl === null ? '—' : money(pnl)}</b></div>
             </div>
@@ -136,8 +136,8 @@ export function ManualTradePanel(props: Props) {
         </div>
         <div className="manual-result-details">
           <span>{latestSettled.side.toUpperCase()} · {durationLabel(latestSettled)}</span>
-          <span>{'Entry $' + latestSettled.entryPrice.toFixed(3)}</span>
-          <span>{'Exit $' + (latestSettled.exitPrice ?? 0).toFixed(3)}</span>
+          <span>{'Entry $' + latestSettled.entryPrice.toFixed(5)}</span>
+          <span>{'Exit $' + (latestSettled.exitPrice ?? 0).toFixed(5)}</span>
         </div>
       </div>}
       {settledTrades.length > 0 && <div className="manual-history">
@@ -148,7 +148,7 @@ export function ManualTradePanel(props: Props) {
             <div className="manual-history-row" key={trade.id}>
               <b className={'manual-outcome ' + result.toLowerCase()}>{result}</b>
               <span>{trade.side.toUpperCase()} · {durationLabel(trade)}</span>
-              <span>{'$' + trade.entryPrice.toFixed(3)} → {'$' + (trade.exitPrice ?? 0).toFixed(3)}</span>
+              <span>{'$' + trade.entryPrice.toFixed(5)} → {'$' + (trade.exitPrice ?? 0).toFixed(5)}</span>
               <b className={(trade.pnlUsd ?? 0) >= 0 ? 'good' : 'bad'}>{(trade.pnlUsd ?? 0) >= 0 ? 'PROFIT ' : 'LOSS '}{money(trade.pnlUsd ?? 0)}</b>
             </div>
           );

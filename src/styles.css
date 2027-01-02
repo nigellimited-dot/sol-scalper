@@ -701,3 +701,93 @@ input[type='range']::-moz-range-thumb {
   .manual-history-row span:nth-child(3), .manual-history-row b:last-child { grid-column: 2; }
   .manual-history-row b:last-child { text-align: left; }
 }
+
+
+/* Large-format trading terminal: make live numbers readable at a glance. */
+.stats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.stat { min-height: 104px; padding: 14px 16px 16px; }
+.stat-label { font-size: 13px; margin-bottom: 9px; }
+.stat-value,
+.stats .stat:nth-child(-n + 4) .stat-value {
+  display: block;
+  font-size: clamp(2.5rem, 4vw, 3.5rem);
+  line-height: 1.08;
+  font-weight: 800;
+  letter-spacing: -1.4px;
+  overflow: visible;
+  text-overflow: clip;
+}
+.feed-note { font-size: 16px; gap: 10px; }
+.chip { min-height: 40px; height: auto; padding: 7px 14px; font-size: 16px; }
+.chip .lbl { font-size: 13px; }
+.chip b { font-size: 18px; }
+.panel-head h2 { font-size: 16px; }
+.panel-head .small, .panel-head .muted { font-size: 14px; }
+.ladder-live-head, .ladder-execution-head { font-size: 14px; }
+.ladder-live-head strong { font-size: 34px; }
+.ladder-moving .ladder-row { min-height: 54px; padding: 10px 14px; grid-template-columns: 70px 1fr 100px; }
+.ladder-moving .ladder-price { font-size: 26px; font-weight: 800; }
+.ladder-moving .ladder-side { font-size: 16px; }
+.ladder-moving .ladder-dist { font-size: 18px; }
+.ladder-moving .ladder-price-mark { min-height: 64px; }
+.ladder-moving .ladder-price-mark span:first-child { font-size: 13px; }
+.ladder-moving .ladder-price-mark strong { font-size: 32px; }
+.ladder-execution { padding: 16px; }
+.ladder-execution-head { font-size: 13px; }
+.ladder-next-levels > div { padding: 13px; }
+.ladder-next-levels span { font-size: 13px; }
+.ladder-next-levels strong { font-size: 27px; }
+.ladder-execution p { font-size: 13px; }
+.manual-balance-grid { gap: 10px; }
+.manual-balance-grid > div { padding: 14px 12px; }
+.manual-balance-grid span { font-size: 12px; }
+.manual-balance-grid strong { font-size: 30px; font-weight: 800; white-space: normal; overflow-wrap: anywhere; }
+.manual-market-row { min-height: 62px; font-size: 17px; padding: 12px 14px; }
+.manual-market-row strong { font-size: 34px; font-weight: 850; }
+.manual-market-row > span:last-child { font-size: 13px; }
+.manual-controls label { font-size: 14px; }
+.manual-controls input, .manual-controls select { height: 48px; font-size: 18px; }
+.manual-preview { font-size: 13px; }
+.manual-preview b { font-size: 17px; }
+.manual-actions button strong { font-size: 26px; }
+.manual-actions button span { font-size: 14px; }
+.manual-trade-row { min-height: 76px; font-size: 15px; grid-template-columns: 1fr 1fr 1fr 1fr; }
+.manual-trade-row span { font-size: 12px; }
+.manual-trade-row b { font-size: 22px; }
+.manual-trade-row .manual-countdown { font-size: 34px; }
+.manual-result-amount b { font-size: 42px; }
+.manual-result-top, .manual-result-details { font-size: 14px; }
+.manual-history-row { font-size: 14px; }
+.manual-history-row b { font-size: 19px; }
+
+@media (max-width: 900px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stat-value, .stats .stat:nth-child(-n + 4) .stat-value { font-size: clamp(2rem, 6vw, 3rem); }
+  .manual-balance-grid strong { font-size: clamp(22px, 4vw, 30px); }
+  .manual-market-row strong { font-size: clamp(25px, 5vw, 34px); }
+  .manual-trade-row { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .stat { min-height: 86px; padding: 10px; }
+  .stat-label { font-size: 10px; }
+  .stat-value, .stats .stat:nth-child(-n + 4) .stat-value { font-size: clamp(1.65rem, 7vw, 2.35rem); letter-spacing: -.8px; }
+  .feed-note { font-size: 13px; }
+  .chip { min-height: 34px; padding: 6px 10px; font-size: 13px; }
+  .chip .lbl { font-size: 10px; }
+  .chip b { font-size: 14px; }
+  .ladder-live-head strong { font-size: 25px; }
+  .ladder-moving .ladder-row { min-height: 46px; grid-template-columns: 48px 1fr 74px; padding: 8px; }
+  .ladder-moving .ladder-price { font-size: 19px; }
+  .ladder-moving .ladder-side { font-size: 12px; }
+  .ladder-moving .ladder-dist { font-size: 13px; }
+  .ladder-moving .ladder-price-mark strong { font-size: 25px; }
+  .ladder-next-levels strong { font-size: 21px; }
+  .manual-balance-grid { grid-template-columns: 1fr; }
+  .manual-balance-grid strong { font-size: 27px; }
+  .manual-market-row strong { font-size: 27px; }
+  .manual-trade-row { grid-template-columns: 1fr 1fr; }
+  .manual-trade-row b { font-size: 18px; }
+  .manual-trade-row .manual-countdown { font-size: 29px; }
+  .manual-result-amount b { font-size: 32px; }
+}
