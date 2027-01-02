@@ -21,12 +21,15 @@ page.on('console', (message) => {
 });
 
 const samples = [];
+let deploymentHttpStatus = null;
 try {
   const response = await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-  if (!response?.ok()) throw new Error(`Published app returned HTTP ${response?.status() ?? 'no response'}`);
+  deploymentHttpStatus = response?.status() ?? null;
+  if (!response?.ok()) throw new Error(`Published app returned HTTP ${deploymentHttpStatus ?? 'no response'}`);
   await page.getByRole('heading', { name: 'SOL Scalper' }).waitFor({ timeout: 30_000 });
   await page.getByRole('heading', { name: 'Strategy settings' }).waitFor({ timeout: 15_000 });
-  await page.getByText(/Paper execution only/).waitFor({ timeout: 15_000 });
+  // Match the actual app's footer safety statement; avoid a stale copy string.
+  await page.locator('footer.foot').getByText(/paper-only/i).waitFor({ timeout: 15_000 });
 
   const endAt = Date.now() + durationMs;
   while (Date.now() < endAt) {
@@ -35,11 +38,7 @@ try {
       let events = [];
       try { events = raw ? JSON.parse(raw) : []; } catch {}
       const status = document.querySelector('.top .status')?.innerText?.trim() ?? 'unknown';
-      return {
-        capturedAt: new Date().toISOString(),
-        status,
-        events: Array.isArray(events) ? events : [],
-      };
+      return { capturedAt: new Date().toISOString(), status, events: Array.isArray(events) ? events : [] };
     });
     const relevant = snapshot.events.filter((event) =>
       event && ['feed.tick', 'feed.quote', 'feed.error', 'paper.fill', 'risk.trigger', 'risk.daily-limit'].includes(event.kind));
@@ -72,7 +71,7 @@ try {
     target,
     requestedObservationMinutes: durationMinutes,
     actualObservationSeconds: Math.round((Date.now() - Date.parse(startedAt)) / 1000),
-    deploymentHttpStatus: response.status(),
+    deploymentHttpStatus,
     dexScreenerResponses: dexResponses,
     successfulDexResponses: dexResponses.filter((item) => item.status >= 200 && item.status < 300).length,
     failedDexResponses: dexResponses.filter((item) => item.status >= 400).length,
@@ -107,6 +106,27 @@ try {
   if (ticks.length < 1) throw new Error('No feed.tick telemetry sample was recorded during observation.');
   if (result.finalDashboardStatus !== 'DEX feed OK') throw new Error(`Dashboard ended unhealthy: ${result.finalDashboardStatus}`);
   if (pageErrors.length) throw new Error(`Browser recorded ${pageErrors.length} uncaught page error(s).`);
+} catch (error) {
+  // Always preserve diagnostic evidence, including startup/selector failures.
+  const diagnostics = {
+    startedAt,
+    failedAt: new Date().toISOString(),
+    target,
+    requestedObservationMinutes: durationMinutes,
+    deploymentHttpStatus,
+    failure: error instanceof Error ? { name: error.name, message: error.message, stack: error.stack } : String(error),
+    dexScreenerResponses: dexResponses,
+    pageErrors,
+    consoleErrors: consoleErrors.slice(0, 30),
+    samples,
+    pageTitle: await page.title().catch(() => null),
+    pageText: await page.locator('body').innerText({ timeout: 2_000 }).catch(() => null),
+    paperOnly: true,
+    walletsOrLiveOrdersUsed: false,
+  };
+  await writeFile('deployed-paper-observation.json', JSON.stringify(diagnostics, null, 2));
+  console.error(JSON.stringify(diagnostics, null, 2));
+  throw error;
 } finally {
   await browser.close();
 }
