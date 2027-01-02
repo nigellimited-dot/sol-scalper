@@ -17,7 +17,7 @@ const W = 1000;
 const H = 440;
 const PAD = { top: 34, right: 112, bottom: 42, left: 16 };
 const MAX_BARS = 72;
-const MARKER_ANIMATION_MS = 2200;
+const MARKER_ANIMATION_MS = 950;
 
 export function Chart({ candles, current, grid, trades, manualTrades, price, candleSec }: Props) {
   // Presentation-only interpolation between real DEX quote samples.
@@ -89,6 +89,8 @@ export function Chart({ candles, current, grid, trades, manualTrades, price, can
         <linearGradient id="chart-live-tag" x1="0" x2="1" y1="0" y2="1">
           <stop offset="0%" stopColor="#315d9b" /><stop offset="100%" stopColor="#1b3154" />
         </linearGradient>
+        <linearGradient id="candle-up-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#8bffd0" /><stop offset="100%" stopColor="#13b978" /></linearGradient>
+        <linearGradient id="candle-down-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#ffb0ba" /><stop offset="100%" stopColor="#dc3655" /></linearGradient>
         <filter id="chart-candle-glow" x="-80%" y="-80%" width="260%" height="260%">
           <feGaussianBlur stdDeviation="2.2" result="blur" />
           <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
@@ -113,12 +115,12 @@ export function Chart({ candles, current, grid, trades, manualTrades, price, can
         const up = candle.close >= candle.open;
         const bodyTop = y(Math.max(candle.open, candle.close));
         const bodyHeight = Math.max(Math.abs(y(candle.open) - y(candle.close)), 2.5);
-        const bodyWidth = Math.max(Math.min(step * 0.7, 16), 3.5);
+        const bodyWidth = Math.max(Math.min(step * 0.82, 19), 4);
         const live = Boolean(visualCurrent && index === view.length - 1);
         return (
           <g key={candle.ts} className={`candle ${up ? 'up' : 'down'} ${live ? 'live' : ''}`}>
             <line x1={xAt(index)} x2={xAt(index)} y1={y(candle.high)} y2={y(candle.low)} />
-            <rect x={xAt(index) - bodyWidth / 2} y={bodyTop} width={bodyWidth} height={bodyHeight} />
+            <rect className="candle-body" x={xAt(index) - bodyWidth / 2} y={bodyTop} width={bodyWidth} height={bodyHeight} />
           </g>
         );
       })}
