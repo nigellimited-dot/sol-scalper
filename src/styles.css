@@ -820,3 +820,39 @@ input[type='range']::-moz-range-thumb {
   .chip .lbl { font-size: 10px; }
   .chip b { font-size: 12px; }
 }
+
+
+/* Enlarged position numbers: stake, entry, live P&L, countdown and result. */
+.manual-trade-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; padding: 14px; }
+.manual-trade-row > div { min-width: 0; gap: 7px; }
+.manual-trade-row span { font-size: 18px; }
+.manual-trade-row b { font-size: 38px; font-weight: 850; overflow-wrap: anywhere; }
+.manual-trade-row .manual-countdown { font-size: 52px; line-height: 1.1; }
+.manual-list-head { font-size: 16px; }
+.manual-list-head span { font-size: 15px; }
+.manual-result-amount b { font-size: 52px; }
+.manual-result-details { font-size: 16px; }
+.manual-history-row { font-size: 16px; }
+.manual-history-row b { font-size: 24px; }
+.ladder-moving .ladder-price { font-size: 30px; }
+.ladder-moving .ladder-dist { font-size: 22px; }
+.ladder-moving .ladder-price-mark strong { font-size: 38px; }
+.ladder-next-levels strong { font-size: 34px; }
+@media (max-width: 900px) {
+  .manual-trade-row b { font-size: 32px; }
+  .manual-trade-row .manual-countdown { font-size: 44px; }
+  .manual-result-amount b { font-size: 44px; }
+}
+@media (max-width: 640px) {
+  .manual-trade-row { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .manual-trade-row b { font-size: 25px; }
+  .manual-trade-row span { font-size: 13px; }
+  .manual-trade-row .manual-countdown { font-size: 34px; }
+  .manual-result-amount b { font-size: 36px; }
+  .manual-result-details { font-size: 12px; }
+  .manual-history-row b { font-size: 17px; }
+  .ladder-moving .ladder-price { font-size: 21px; }
+  .ladder-moving .ladder-dist { font-size: 15px; }
+  .ladder-moving .ladder-price-mark strong { font-size: 28px; }
+  .ladder-next-levels strong { font-size: 24px; }
+}
