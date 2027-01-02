@@ -46,6 +46,23 @@ try {
     throw new Error(`Browser did not receive a successful DexScreener response: ${dexResponses.join(',')}`);
   }
 
+  await page.getByRole('heading', { name: 'Manual trading' }).waitFor();
+  await page.getByLabel('Manual stake in USD').fill('5');
+  await page.getByLabel('Manual trade duration').selectOption('15');
+  await page.getByRole('button', { name: /BUY/ }).click();
+  await page.getByText('1 active · $5.00 reserved', { exact: true }).waitFor();
+  await page.waitForFunction(() => document.querySelector('.manual-history-row') !== null, undefined, { timeout: 25_000 });
+  const manualBeforeReload = await page.evaluate(() => {
+    const raw = localStorage.getItem('sol-scalper.manual-book.v1');
+    if (!raw) return null;
+    const book = JSON.parse(raw);
+    return { balanceUsd: book.balanceUsd, tradeCount: book.trades.length, lastStatus: book.trades[0]?.status };
+  });
+  if (!manualBeforeReload || manualBeforeReload.lastStatus !== 'settled') {
+    throw new Error('Timed manual paper trade did not settle and persist before reload');
+  }
+  await page.locator('svg.chart').waitFor({ state: 'visible' });
+
   await page.getByRole('heading', { name: 'Paper telemetry' }).waitFor();
   await page.getByText('Events retained', { exact: true }).waitFor();
   const exportButton = page.getByRole('button', { name: 'Export JSON', exact: true });
@@ -110,6 +127,15 @@ try {
     || Math.abs(afterReload.sol - beforeReload.sol) > 1e-8
     || afterReload.tradeCount !== beforeReload.tradeCount) {
     throw new Error(`Paper ledger changed across reload: before=${JSON.stringify(beforeReload)} after=${JSON.stringify(afterReload)}`);
+  }
+  const manualAfterReload = await page.evaluate(() => {
+    const book = JSON.parse(localStorage.getItem('sol-scalper.manual-book.v1') ?? 'null');
+    return book ? { balanceUsd: book.balanceUsd, tradeCount: book.trades.length, lastStatus: book.trades[0]?.status } : null;
+  });
+  if (!manualAfterReload || manualAfterReload.tradeCount !== manualBeforeReload.tradeCount
+    || manualAfterReload.lastStatus !== 'settled'
+    || Math.abs(manualAfterReload.balanceUsd - manualBeforeReload.balanceUsd) > 1e-8) {
+    throw new Error('Manual timed paper ledger did not survive browser reload');
   }
 
   // Historical replay intentionally requires 1-minute candles. The default
@@ -202,7 +228,7 @@ try {
     historicalResponses,
     strategyToggles: 'independent interaction passed',
     pauseResume: 'passed',
-    paperOnlyDisclosure: await page.getByText(/Paper execution only/).count() > 0,
+    paperOnlyDisclosure: await page.getByText(/paper-only/i).count() > 0,
   }));
 } finally {
   if (browser) await browser.close();

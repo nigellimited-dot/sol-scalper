@@ -14,6 +14,8 @@ import { TradeLog } from './components/TradeLog';
 import { BacktestPanel } from './components/BacktestPanel';
 import { TelemetryPanel } from './components/TelemetryPanel';
 import { StrategyActivity } from './components/StrategyActivity';
+import { ManualTradePanel } from './components/ManualTradePanel';
+import { clearManualBook, emptyManualBook, loadManualBook, saveManualBook, type ManualBook } from './lib/manual';
 
 type FeedHealth = 'connecting' | 'healthy' | 'error';
 
@@ -30,6 +32,7 @@ export default function App() {
   const [historicalError, setHistoricalError] = useState<string | null>(null);
   const [historicalLoading, setHistoricalLoading] = useState(false);
   const [telemetryEvents, setTelemetryEvents] = useState<TelemetryEvent[]>(readTelemetry);
+  const [manualBook, setManualBook] = useState<ManualBook>(() => loadManualBook());
   const engineRef = useRef(initialSession?.engine ?? new TradingEngine(cfg));
   const busy = useRef(false);
   // A restored session must rebase on its first fresh quote; never trade across an unseen page-offline gap.
@@ -174,6 +177,8 @@ export default function App() {
     engineRef.current = new TradingEngine(cfg);
     clearPaperSession();
     savePaperSession(engineRef.current, running);
+    clearManualBook();
+    setManualBook(emptyManualBook());
     feedGap.current = true;
     setBacktest(null);
     setHistorical(null);
@@ -225,6 +230,8 @@ export default function App() {
   const price = engine.lastPrice;
   const dayGood = stats.dayPnlUsd >= 0;
 
+  useEffect(() => { saveManualBook(manualBook); }, [manualBook]);
+
   return (
     <div className="app">
       <header className="top">
@@ -255,7 +262,7 @@ export default function App() {
             <div className="panel-head"><h2>SOL/USDC price, grid and fills</h2><div className="legend"><span><i className="sw buy" /> grid buy</span><span><i className="sw sell" /> grid sell</span><span><i className="sw mark" /> fill</span></div></div>
             {health === 'error' && engine.candles.length === 0
               ? <p className="muted small">Chart waits for a valid Solana DEX quote. No synthetic market is substituted.</p>
-              : <Chart candles={engine.candles} current={engine.liveCandle} grid={engine.grid} trades={engine.trades} price={price} candleSec={cfg.candleSec} />}
+              : <Chart candles={engine.candles} current={engine.liveCandle} grid={engine.grid} trades={engine.trades} manualTrades={manualBook.trades} price={price} candleSec={cfg.candleSec} />}
           </section>
           <section className="panel">
             <div className="panel-head"><h2>Grid ladder</h2><span className="muted small">anchor ${engine.anchor.toFixed(3)}</span></div>
@@ -263,6 +270,7 @@ export default function App() {
           </section>
         </div>
         <div className="col">
+          <ManualTradePanel book={manualBook} price={price} health={health} running={running} dayBlocked={stats.dayBlocked} maxOpenStakeUsd={cfg.maxPositionUsd} feeBps={cfg.feeBps} slippageBps={cfg.slippageBps} onChange={setManualBook} />
           <section className="panel">
             <div className="panel-head"><h2>Strategy settings</h2><span className="muted small">strategies run independently</span></div>
             <ConfigPanel cfg={cfg} onChange={changeConfig} />
@@ -287,7 +295,7 @@ export default function App() {
       </div>
       <TelemetryPanel events={telemetryEvents} />
       <footer className="foot">
-        <p>Paper execution only. No wallet connection, signing, or real orders. Runtime prices come from Solana DEX SOL/USDC pools only.</p>
+        <p>Automated strategies and manual timed positions are paper-only. No wallet connection, signing, or real orders. Manual positions use a separate simulated balance. Runtime prices come from Solana DEX SOL/USDC pools only.</p>
         <p className="muted">If the DEX feed fails, engine ticks stop. Synthetic prices are used only inside the isolated backtest. Fees {cfg.feeBps} bps and slippage {cfg.slippageBps} bps per side are charged in the paper venue.</p>
       </footer>
     </div>
