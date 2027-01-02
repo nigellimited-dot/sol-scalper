@@ -61,7 +61,7 @@ try {
   if (!manualBeforeReload || manualBeforeReload.lastStatus !== 'settled') {
     throw new Error('Timed manual paper trade did not settle and persist before reload');
   }
-  if (!document.querySelector('svg.chart')) throw new Error('Candlestick chart did not render');
+  await page.locator('svg.chart').waitFor({ state: 'visible' });
 
   await page.getByRole('heading', { name: 'Paper telemetry' }).waitFor();
   await page.getByText('Events retained', { exact: true }).waitFor();
