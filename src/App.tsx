@@ -273,13 +273,13 @@ export default function App() {
           <div className="terminal-activity" id="strategies">
             <StrategyActivity cfg={cfg} running={running} health={health} price={price} grid={engine.grid} lastCandleMoveBps={engine.lastCandleMoveBps} roundTripBps={engine.roundTripBps} dayBlocked={stats.dayBlocked} cooldownLeft={stats.cooldownLeft} positionUsd={stats.positionUsd} latestTrade={engine.trades[0]} />
           </div>
-          <section className="panel terminal-fills" id="positions">
+          <section className="panel terminal-fills" id="fills">
             <div className="panel-head"><div><h2>Automated paper fills</h2><p className="muted small">Strategy execution ledger</p></div><span className="muted small">{stats.trades} total</span></div>
             <TradeLog trades={engine.trades} />
           </section>
         </main>
         <aside className="terminal-sidebar">
-          <ManualTradePanel book={manualBook} price={price} health={health} running={running} dayBlocked={stats.dayBlocked} maxOpenStakeUsd={cfg.maxPositionUsd} feeBps={cfg.feeBps} slippageBps={cfg.slippageBps} onChange={setManualBook} />
+          <div id="positions"><ManualTradePanel book={manualBook} price={price} health={health} running={running} dayBlocked={stats.dayBlocked} maxOpenStakeUsd={cfg.maxPositionUsd} feeBps={cfg.feeBps} slippageBps={cfg.slippageBps} onChange={setManualBook} /></div>
           <section className="panel terminal-settings">
             <div className="panel-head"><div><h2>Strategy controls</h2><p className="muted small">Grid and momentum operate independently</p></div></div>
             <ConfigPanel cfg={cfg} onChange={changeConfig} />
