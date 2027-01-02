@@ -46,7 +46,7 @@ export function ConfigPanel({ cfg, onChange }: Props) {
     <div className="config">
       <div className="group-title">Strategy switches</div>
       <label className="strategy-toggle"><input type="checkbox" checked={cfg.gridEnabled} onChange={(e) => set({ gridEnabled: e.target.checked })} /><span>Grid strategy</span><em>buy dips / sell rallies</em></label>
-      <label className="strategy-toggle"><input type="checkbox" checked={cfg.momentumEnabled} onChange={(e) => set({ momentumEnabled: e.target.checked })} /><span>Candle momentum</span><em>buy rising candles / sell falling candles</em></label>
+      <label className="strategy-toggle"><input type="checkbox" checked={cfg.momentumEnabled} onChange={(e) => set({ momentumEnabled: e.target.checked })} /><span>Candle momentum</span><em>buy falling candles / sell recovery</em></label>
       <div className="group-title">Candle signal</div>
       <div className="row">
         <span className="row-label">Candle length<em>signal window</em></span>
