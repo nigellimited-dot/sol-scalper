@@ -141,7 +141,7 @@ export function Chart({ candles, current, grid, trades, manualTrades, price, can
             <line x1={startX} x2={Math.max(startX + 8, endX)} y1={y(trade.entryPrice)} y2={y(trade.entryPrice)} className="manual-entry-line" />
             <circle cx={startX} cy={y(trade.entryPrice)} r={5.5} className="manual-entry-dot" />
             <text x={Math.min(startX + 9, W - PAD.right - 112)} y={y(trade.entryPrice) - 9} className="manual-entry-label">
-              {trade.side.toUpperCase()} · ${trade.entryPrice.toFixed(2)}
+              {trade.side.toUpperCase()} ${trade.stakeUsd.toFixed(0)} · ${trade.entryPrice.toFixed(5)}
             </text>
             {trade.status === 'settled' && trade.exitPrice && <circle cx={xTime(trade.settledAt ?? trade.expiresAt)} cy={y(trade.exitPrice)} r={4.5} className="manual-exit-dot" />}
           </g>
