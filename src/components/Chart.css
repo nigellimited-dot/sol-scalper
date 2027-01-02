@@ -154,3 +154,29 @@
   .chart-expert .last-text { font-size: 24px; }
   .chart-expert .level-label { font-size: 16px; }
 }
+
+
+/* Trade fills are labelled on the continuous candle chart; reference grid tracks live price. */
+.chart-expert .trade-marker-stem { stroke-width: 2; opacity: .95; }
+.chart-expert .trade-marker-arrow { stroke-width: 1.5; }
+.chart-expert .trade-marker.buy .trade-marker-stem,
+.chart-expert .trade-marker.buy .trade-marker-arrow { stroke: #20e58b; fill: #20e58b; }
+.chart-expert .trade-marker.sell .trade-marker-stem,
+.chart-expert .trade-marker.sell .trade-marker-arrow { stroke: #ff596d; fill: #ff596d; }
+.chart-expert .trade-marker-tag { fill: rgba(5, 13, 23, .94); stroke-width: 1.3; }
+.chart-expert .trade-marker.buy .trade-marker-tag { stroke: #20e58b; }
+.chart-expert .trade-marker.sell .trade-marker-tag { stroke: #ff596d; }
+.chart-expert .trade-marker-text { font: 800 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #f5f8ff; }
+/* Restore normal dashboard price-axis and label proportions. */
+.chart-expert .axis { font-size: 14px; font-weight: 700; }
+.chart-expert .time { font-size: 12px; font-weight: 600; }
+.chart-expert .chart-live-caption, .chart-expert .chart-axis-caption, .chart-expert .chart-interval { font-size: 11px; }
+.chart-expert .level-label { font-size: 11.5px; font-weight: 700; }
+.chart-expert .last-text { font-size: 14px; font-weight: 800; }
+.chart-expert .manual-entry-label { font-size: 11px; font-weight: 700; }
+@media (max-width: 640px) {
+  .chart-expert .axis { font-size: 13px; }
+  .chart-expert .time { font-size: 11px; }
+  .chart-expert .last-text { font-size: 13px; }
+  .chart-expert .level-label { font-size: 10.5px; }
+}
