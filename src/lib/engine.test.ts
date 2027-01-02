@@ -171,8 +171,8 @@ describe('candle momentum', () => {
     engine.start(T0, 100);
 
     engine.onTick(T0 + 1000, 100); // opens candle 1
-    engine.onTick(T0 + 2000, 100.6); // rise inside the candle
-    engine.onTick(T0 + 31_000, 100.6); // closes it: buys
+    engine.onTick(T0 + 2000, 99.4); // dip inside the candle
+    engine.onTick(T0 + 31_000, 99.4); // closes it: buys
     expect(engine.sol).toBeGreaterThan(0);
 
     engine.onTick(T0 + 32_000, 100.5); // opens the next candle
@@ -323,7 +323,7 @@ describe('take profit', () => {
 
 
 describe('independent strategy switches',()=>{
- it('disables grid orders without disabling candle momentum',()=>{const engine=new TradingEngine(momentumConfig({gridEnabled:false,momentumEnabled:true}),1000);engine.start(T0,100);engine.onTick(T0+1000,100);engine.onTick(T0+2000,100.5);engine.onTick(T0+31_000,100.5);expect(engine.trades).toHaveLength(1);expect(engine.trades[0].reason).toContain('candle');expect(engine.gridTrades).toBe(0);});
+ it('disables grid orders without disabling candle momentum',()=>{const engine=new TradingEngine(momentumConfig({gridEnabled:false,momentumEnabled:true}),1000);engine.start(T0,100);engine.onTick(T0+1000,100);engine.onTick(T0+2000,99.5);engine.onTick(T0+31_000,99.5);expect(engine.trades).toHaveLength(1);expect(engine.trades[0].reason).toContain('candle');expect(engine.gridTrades).toBe(0);});
  it('disables candle momentum without disabling grid orders',()=>{const engine=new TradingEngine(makeConfig({gridEnabled:true,momentumEnabled:false}),1000);engine.start(T0,100);engine.onTick(T0+1000,99.6);engine.onTick(T0+2000,99.4);expect(engine.trades).toHaveLength(1);expect(engine.trades[0].reason).toContain('grid');expect(engine.scalpTrades).toBe(0);});
 });
 
@@ -409,16 +409,16 @@ describe('strategy arbitration and inventory ownership', () => {
 
   it('does not let grid sells consume SOL bought by candle momentum', () => {
     const cfg = makeConfig({
-      gridEnabled: true, momentumEnabled: true, moveBps: 10,
+      gridEnabled: false, momentumEnabled: true, moveBps: 10,
       feeBps: 0, slippageBps: 0, takeProfitBps: 10_000, stopLossBps: 10_000,
     });
     const engine = new TradingEngine(cfg, 1000);
     engine.start(T0, 100);
-    engine.onTick(T0 + 1000, 100.4);
-    engine.onTick(T0 + 2000, 101.2);
-    engine.onTick(T0 + 31_000, 101.2); // closed rising candle buys
+    engine.onTick(T0 + 1000, 100);
+    engine.onTick(T0 + 2000, 99.4);
+    engine.onTick(T0 + 31_000, 99.4); // closed falling candle buys
     expect(engine.sol).toBeGreaterThan(0);
-    engine.setConfig({ ...cfg, momentumEnabled: false });
+    engine.setConfig({ ...cfg, gridEnabled: true, momentumEnabled: false });
     engine.onTick(T0 + 32_000, 104); // re-anchor grid beyond outer band
     engine.onTick(T0 + 33_000, 104.6); // cross new sell level, but no grid-owned SOL
     expect(engine.trades).toHaveLength(1);
