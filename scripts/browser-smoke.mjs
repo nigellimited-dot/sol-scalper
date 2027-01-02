@@ -141,7 +141,8 @@ try {
   // Historical replay intentionally requires 1-minute candles. The default
   // live strategy uses 30-second candles, so select the supported interval
   // through the real UI before asserting replay readiness.
-  await page.getByRole('button', { name: '1m', exact: true }).click();
+  await page.getByText('Candle signal', { exact: true }).click();
+  await page.locator('.config-dropdown').first().locator('select').selectOption('60');
   const twoHourReplay = page.getByRole('button', { name: 'Run 2h DEX replay', exact: true });
   const dayReplay = page.getByRole('button', { name: 'Run 24h DEX replay', exact: true });
   await twoHourReplay.waitFor({ state: 'visible' });
