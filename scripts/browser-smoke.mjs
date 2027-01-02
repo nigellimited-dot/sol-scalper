@@ -52,6 +52,12 @@ try {
   await page.getByRole('button', { name: /BUY/ }).click();
   await page.getByText('1 active · $5.00 reserved', { exact: true }).waitFor();
   await page.waitForFunction(() => document.querySelector('.manual-history-row') !== null, undefined, { timeout: 25_000 });
+  await page.locator('.manual-result-card').waitFor({ state: 'visible', timeout: 5_000 });
+  await page.locator('.manual-result-top strong').waitFor();
+  const visibleTradeResult = await page.locator('.manual-result-card').innerText();
+  if (!/TRADE (WON|LOST|BREAK-EVEN)/.test(visibleTradeResult) || !/\$/.test(visibleTradeResult) || !/Entry/.test(visibleTradeResult) || !/Exit/.test(visibleTradeResult)) {
+    throw new Error('Manual trade expiry did not show an explicit win/loss, P&L amount, entry and exit prices');
+  }
   const manualBeforeReload = await page.evaluate(() => {
     const raw = localStorage.getItem('sol-scalper.manual-book.v1');
     if (!raw) return null;
