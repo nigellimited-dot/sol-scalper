@@ -665,3 +665,39 @@ input[type='range']::-moz-range-thumb {
   .ladder-moving .ladder-price { font-size: 12px; }
   .ladder-next-levels strong { font-size: 13px; }
 }
+
+
+/* Prominent manual timer and settled trade result */
+.manual-countdown-cell { min-width: 0; }
+.manual-trade-row .manual-countdown { display: inline-block; color: #f2f6ff; font-size: 19px; font-weight: 850; letter-spacing: .04em; line-height: 1.15; font-variant-numeric: tabular-nums; text-shadow: 0 0 12px rgba(124,156,255,.3); }
+.manual-trade-row .manual-countdown-cell span { font-size: 8px; line-height: 1.3; }
+.manual-result-card { margin-top: 11px; padding: 12px; border: 1px solid var(--line-2); border-radius: 10px; background: linear-gradient(135deg, #101c28, #0a111a); }
+.manual-result-card.win { border-color: rgba(46,224,138,.55); background: linear-gradient(135deg, rgba(15,77,52,.42), #0a111a 78%); }
+.manual-result-card.loss { border-color: rgba(255,91,107,.55); background: linear-gradient(135deg, rgba(95,27,40,.42), #0a111a 78%); }
+.manual-result-card.even { border-color: #56647a; }
+.manual-result-top, .manual-result-details { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.manual-result-top { color: #aebed2; font: 700 10px var(--mono); letter-spacing: .1em; }
+.manual-result-top strong { padding: 4px 8px; border-radius: 5px; font-size: 10px; }
+.manual-result-card.win .manual-result-top strong { color: var(--good); background: rgba(46,224,138,.12); }
+.manual-result-card.loss .manual-result-top strong { color: var(--bad); background: rgba(255,91,107,.12); }
+.manual-result-card.even .manual-result-top strong { color: #c5d2e3; background: rgba(160,175,195,.12); }
+.manual-result-amount { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 8px 0; }
+.manual-result-amount span { color: var(--muted); font-size: 10px; font-weight: 750; letter-spacing: .12em; }
+.manual-result-amount b { font: 850 25px var(--mono); font-variant-numeric: tabular-nums; }
+.manual-result-card.win .manual-result-amount b { color: var(--good); }
+.manual-result-card.loss .manual-result-amount b { color: var(--bad); }
+.manual-result-card.even .manual-result-amount b { color: #dce7f5; }
+.manual-result-details { flex-wrap: wrap; justify-content: flex-start; padding-top: 8px; border-top: 1px solid rgba(130,150,180,.18); color: #9aabc1; font: 10px var(--mono); }
+.manual-history-row { grid-template-columns: 48px minmax(80px,.8fr) minmax(120px,1.2fr) minmax(105px,1fr); align-items: center; }
+.manual-history-row .manual-outcome { text-align: left; }
+.manual-history-row .manual-outcome.win { color: var(--good); }
+.manual-history-row .manual-outcome.loss { color: var(--bad); }
+.manual-history-row .manual-outcome.even { color: #c5d2e3; }
+@media (max-width: 640px) {
+  .manual-trade-row .manual-countdown { font-size: 21px; }
+  .manual-result-amount b { font-size: 22px; }
+  .manual-result-details { gap: 6px 12px; }
+  .manual-history-row { grid-template-columns: 42px 1fr; gap: 5px 8px; }
+  .manual-history-row span:nth-child(3), .manual-history-row b:last-child { grid-column: 2; }
+  .manual-history-row b:last-child { text-align: left; }
+}
