@@ -180,3 +180,28 @@
   .chart-expert .last-text { font-size: 13px; }
   .chart-expert .level-label { font-size: 10.5px; }
 }
+
+
+/* Four-times numeric emphasis for the live chart and recorded trade figures. */
+.chart-expert .axis { font-size: 56px; font-weight: 900; }
+.chart-expert .last-text { font-size: 56px; font-weight: 950; }
+.chart-expert .level-label { font-size: 34px; font-weight: 900; }
+.chart-expert .manual-entry-label { font-size: 30px; font-weight: 900; }
+.chart-expert .trade-marker-text { font-size: 25px; font-weight: 950; }
+.chart-expert .last-tag { rx: 8; }
+.chart-expert .last-price { stroke-width: 2.2; }
+.chart-expert .trade-marker-tag { stroke-width: 2.4; }
+@media (max-width: 900px) {
+  .chart-expert .axis { font-size: 40px; }
+  .chart-expert .last-text { font-size: 42px; }
+  .chart-expert .level-label { font-size: 26px; }
+  .chart-expert .manual-entry-label { font-size: 24px; }
+  .chart-expert .trade-marker-text { font-size: 20px; }
+}
+@media (max-width: 640px) {
+  .chart-expert .axis { font-size: 28px; }
+  .chart-expert .last-text { font-size: 30px; }
+  .chart-expert .level-label { font-size: 18px; }
+  .chart-expert .manual-entry-label { font-size: 18px; }
+  .chart-expert .trade-marker-text { font-size: 15px; }
+}
