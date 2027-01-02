@@ -247,7 +247,7 @@ export default function App() {
       </header>
       <div className="feed-note">
         <span className={`chip ${health === 'error' ? 'day-stop' : health === 'healthy' ? 'good' : 'cool'}`}><i className={`dot ${health === 'healthy' ? 'on' : 'off'}`} />{note}</span>
-        <span className="chip price"><span className="lbl">SOL / USDC</span><b>{health === 'error' ? 'stale · feed down' : price > 0 ? price.toFixed(3) : 'waiting for DEX quote'}</b></span>
+        <span className="chip price"><span className="lbl">SOL / USDC</span><b>{health === 'error' ? 'stale · feed down' : price > 0 ? price.toFixed(5) : 'waiting for DEX quote'}</b></span>
         {market && <span className="chip"><span className="lbl">pool liquidity</span><b>${market.liquidityUsd.toLocaleString(undefined, { maximumFractionDigits: 0 })}</b></span>}
         {market && <span className="chip"><span className="lbl">24h volume</span><b>${market.volume24hUsd.toLocaleString(undefined, { maximumFractionDigits: 0 })}</b></span>}
         {stats.dayLossLimitUsd > 0 && <span className={`chip ${stats.dayBlocked ? 'day-stop' : dayGood ? 'good' : ''}`}><span className="lbl">day P&amp;L</span><b>{stats.dayPnlUsd >= 0 ? '+' : '−'}${Math.abs(stats.dayPnlUsd).toFixed(2)}</b><span className="lbl">limit −${stats.dayLossLimitUsd.toFixed(0)}{stats.dayBlocked ? ' · buys blocked' : ''}</span></span>}
