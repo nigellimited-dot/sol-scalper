@@ -270,7 +270,7 @@ export default function App() {
             <div className="panel-head"><div><h2>Live price ladder</h2><p className="muted small">Reference levels move with market quotes; execution levels remain anchored.</p></div></div>
             {cfg.gridEnabled ? <GridLadder grid={engine.grid} price={price} anchor={engine.anchor} gridLevels={cfg.gridLevels} gridStepBps={cfg.gridStepBps} /> : <p className="muted small">Grid strategy is disabled.</p>}
           </section>
-          <section className="panel terminal-activity" id="strategies">
+          <div className="terminal-activity" id="strategies">
             <StrategyActivity cfg={cfg} running={running} health={health} price={price} grid={engine.grid} lastCandleMoveBps={engine.lastCandleMoveBps} roundTripBps={engine.roundTripBps} dayBlocked={stats.dayBlocked} cooldownLeft={stats.cooldownLeft} positionUsd={stats.positionUsd} latestTrade={engine.trades[0]} />
           </section>
           <section className="panel terminal-fills" id="positions">
