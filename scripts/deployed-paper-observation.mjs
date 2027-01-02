@@ -2,7 +2,11 @@ import { chromium } from 'playwright';
 import { writeFile } from 'node:fs/promises';
 
 const target = process.env.OBSERVATION_URL || 'https://nigellimited-dot.github.io/sol-scalper/';
-const durationMinutes = Math.min(30, Math.max(5, Number(process.env.OBSERVATION_MINUTES || 15)));
+const rawDuration = Number(process.env.OBSERVATION_MINUTES || 30);
+if (!Number.isInteger(rawDuration) || rawDuration < 5 || rawDuration > 30) {
+  throw new Error(`OBSERVATION_MINUTES must be a whole number from 5 to 30; received: ${process.env.OBSERVATION_MINUTES}`);
+}
+const durationMinutes = rawDuration;
 const durationMs = durationMinutes * 60_000;
 const startedAt = new Date().toISOString();
 const dexResponses = [];
@@ -75,7 +79,7 @@ try {
     deploymentHttpStatus: response.status(),
     dexScreenerResponses: dexResponses,
     successfulDexResponses: dexResponses.filter((item) => item.status >= 200 && item.status < 300).length,
-    failedDexResponses: dexResponses.filter((item) => item.status >= 400).length,
+    failedDexResponses: dexResponses.filter((item) => item.status < 200 || item.status >= 300).length,
     telemetry: {
       quoteSamples: quotes.length,
       tickSamples: ticks.length,
@@ -102,11 +106,23 @@ try {
   await writeFile('deployed-paper-observation.json', JSON.stringify(result, null, 2));
   console.log(JSON.stringify(result, null, 2));
 
+  if (result.requestedObservationMinutes !== durationMinutes || result.actualObservationSeconds < durationMinutes * 60 - 5) {
+    throw new Error(`Observation duration too short: requested ${durationMinutes} minutes, observed ${result.actualObservationSeconds} seconds.`);
+  }
   if (result.successfulDexResponses < 1) throw new Error('No successful live DexScreener response observed.');
+  if (result.failedDexResponses > 0) throw new Error(`DexScreener returned ${result.failedDexResponses} non-2xx response(s).`);
   if (quotes.length < 1) throw new Error('No feed.quote telemetry sample was recorded during observation.');
   if (ticks.length < 1) throw new Error('No feed.tick telemetry sample was recorded during observation.');
+  if (errors.length) throw new Error(`Telemetry recorded ${errors.length} feed error(s).`);
   if (result.finalDashboardStatus !== 'DEX feed OK') throw new Error(`Dashboard ended unhealthy: ${result.finalDashboardStatus}`);
+  if (result.telemetry.maxTickTelemetryGapSeconds === null || result.telemetry.maxTickTelemetryGapSeconds > 15) {
+    throw new Error(`Tick telemetry gap exceeded 15 seconds: ${result.telemetry.maxTickTelemetryGapSeconds}`);
+  }
+  if (result.telemetry.maxQuoteTelemetryGapSeconds === null || result.telemetry.maxQuoteTelemetryGapSeconds > 90) {
+    throw new Error(`Quote telemetry gap exceeded 90 seconds: ${result.telemetry.maxQuoteTelemetryGapSeconds}`);
+  }
   if (pageErrors.length) throw new Error(`Browser recorded ${pageErrors.length} uncaught page error(s).`);
+  if (consoleErrors.length) throw new Error(`Browser recorded ${consoleErrors.length} console error(s).`);
 } finally {
   await browser.close();
 }
